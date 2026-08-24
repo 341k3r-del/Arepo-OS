@@ -1,0 +1,42 @@
+AREPO OS R5.1 — IR CLEAN4
+
+GOAL:
+Clean, readable IR UI and reliable joystick profile switching.
+
+JOYSTICK:
+- Body navigation remains spatial with hard boundaries / no wrap.
+- Press UP when there is no button above -> focus the device tabs.
+- While tabs have focus:
+    LEFT  = previous device
+    RIGHT = next device
+    DOWN  = return to remote buttons
+- No wrap from Samsung to LG or LG to Samsung.
+- LG AC can also move UP from its top row into the common device tabs.
+
+ENCODER:
+- Normal remote body: sequential actions.
+- While profile tabs are focused: previous/next device.
+
+TOUCH:
+- Direct profile tab selection.
+- Direct button activation.
+
+UI:
+- Removed TX / LAST / GPIO1 diagnostic footer.
+- Dedicated, balanced Samsung layout.
+- Dedicated, balanced Multilaser layout.
+- Dedicated SKY layout with compact numeric keypad.
+- Dedicated H-Buster layout.
+- LG AC dedicated screen preserved.
+- Small 'UP: DEVICES' hint replaces debug text.
+
+IR TRANSMISSION:
+arepo_ir.cpp and arepo_ir.h are byte-identical to IR_LAYOUT3.
+No IR protocol/address/raw table was changed.
+
+REGRESSION FIREWALL:
+Wi-Fi/MACFULL, Files, Clock, System, Phone, Media, HID, Storage,
+display/images and SD assets remain unchanged.
+
+VALIDATION:
+Static/structural in package. Hardware UI/navigation validation is next.

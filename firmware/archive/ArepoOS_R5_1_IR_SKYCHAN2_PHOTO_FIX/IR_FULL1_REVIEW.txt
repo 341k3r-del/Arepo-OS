@@ -1,0 +1,69 @@
+AREPO OS R5.1 — IR FULL1
+
+BASE:
+ArepoOS_R5_1_WIFI_MACFULL1
+
+SCOPE:
+IR only.
+
+PROFILES:
+1. SAMSUNG
+   - Existing physically validated protocol/address/13 commands preserved.
+   - UI rearranged as a remote-like physical grid.
+
+2. MULTILASER
+   - Existing physically validated TL032/Caixun NEC address 0x7F00 and
+     13 validated commands preserved exactly.
+   - UI now resembles the photographed CPYD039CF remote more closely.
+   - EPG/HOME/INFO/EXIT are represented but marked "?" and TX-blocked
+     because no verified payload was available. No guessed codes.
+
+3. SKY
+   - New remote-like profile.
+   - Includes ON/OFF, GUIDE, MENU, LIST, RED, EXIT, INFO,
+     directional pad, OK, BACK, CH+/CH-, and numeric 0-9.
+   - Raw 38 kHz sequences are based on the DirecTV RC64/RC65/RC66
+     capture family. This is the closest documented IR family to the
+     SKY/DirecTV platform, but MUST be hardware-tested on the user's
+     exact SKY receiver/UL2u remote environment.
+
+4. H-BUSTER HBTV-32D03HD / HTR-D19
+   - Exact button/function layout represented from the service manual:
+     POWER, INPUT, MUTE, GUIDE, MENU, INFO, VOL+/-, CH+/-, D-pad,
+     OK and EXIT.
+   - TX deliberately blocked until trustworthy HTR-D19 codes are learned
+     or found. The service manual documents functions but not bit payloads.
+     No fabricated NEC address/commands were introduced.
+
+5. LG AC
+   - Existing implementation untouched.
+
+INPUT:
+- Joystick = spatial, hard boundaries / no wrap.
+- Encoder = sequential.
+- Touch = direct button.
+- Profile switch remains available from top-row horizontal boundary and
+  direct touch on the profile selector.
+- Encoder HOLD global BACK behavior is untouched.
+
+NO REGRESSION:
+The following remain byte-identical to WIFI_MACFULL1:
+- arepo_wifi.cpp/.h
+- arepo_wifi_vendor.cpp/.h
+- Wi-Fi MAC database assets
+- Files
+- Clock
+- System
+- Phone
+- Media
+- HID
+- Storage
+- Display
+- Images
+- Board/pins
+
+VALIDATION:
+Static/structural only in this package.
+Samsung/Multilaser underlying send tables were previously hardware-validated.
+SKY new raw profile requires physical receiver test.
+H-Buster UI is implemented but TX is intentionally blocked pending verified codes.

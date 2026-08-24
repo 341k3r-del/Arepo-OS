@@ -1,0 +1,16 @@
+AREPO OS R5.1 — IR SKYCHAN1 FIX1
+
+Compile fix only.
+
+Changed:
+- Added forward declaration: void draw_sky_channel_buffer();
+  before redraw_screen_content() uses it.
+
+Unchanged:
+- SKY channel composition logic
+- All IR protocols and raw tables
+- Samsung / Multilaser / H-Buster / LG AC
+- Wi-Fi / MACFULL / Files / Clock / System / Phone / Media / HID
+- SD assets
+
+The IRremote pragma about IR_SEND_PIN=1 is informational, not an error.

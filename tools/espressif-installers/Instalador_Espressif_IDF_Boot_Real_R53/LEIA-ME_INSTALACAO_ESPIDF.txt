@@ -1,0 +1,23 @@
+AREPO OS - INSTALACAO AUTOMATICA COM ESPRESSIF IDF
+
+1. Conecte o ESP32-S3 ao computador pelo cabo USB de dados.
+2. Feche o monitor serial e qualquer programa que esteja usando a porta COM.
+3. Execute INSTALAR_AREPO_ESPIDF.bat.
+4. Confira a porta detectada e digite GRAVAR quando solicitado.
+5. Aguarde a mensagem INSTALACAO CONCLUIDA COM SUCESSO.
+
+O instalador usa o Python e o esptool do ESP-IDF ja instalado em C:\Espressif.
+Ele ignora COM1 e o modem USB do telefone Samsung.
+Antes de gravar, confirma que o dispositivo conectado responde como ESP32-S3.
+
+Se houver mais de uma placa USB conectada, abra o PowerShell nesta pasta e use:
+
+  .\INSTALAR_AREPO_ESPIDF.ps1 -Port COM7
+
+Substitua COM7 pela porta correta.
+
+Por padrao, configuracoes persistentes nao sao apagadas. Para apagar toda a flash:
+
+  .\INSTALAR_AREPO_ESPIDF.ps1 -Port COM7 -EraseAll
+
+Nao use -EraseAll se quiser preservar redes Wi-Fi e configuracoes salvas.

@@ -1,0 +1,36 @@
+AREPO OS R5.1 HOME IR SYSTEM1 FIX2
+
+CORREÇÃO CIRÚRGICA:
+Somente dois glyphs do menu System.
+
+INFO:
+- removido draw_text("?")
+- ponto de interrogação agora é desenhado com fill_rect()
+- nenhuma dependência de fonte/glifo
+
+BACK:
+- removido draw_text("<")
+- ícone agora é uma seta curva de retorno desenhada com fill_rect()
+- nenhuma dependência de Unicode/fonte
+
+MOTIVO:
+No hardware real, os glyphs anteriores apareciam como quadrados pretos.
+
+NÃO ALTERADO:
+- HOME
+- IR Remote Samsung
+- IR Remote Multilaser TL032
+- LG AC
+- Phone Link residente
+- Media
+- HID Mouse
+- Wi-Fi
+- Inbox
+- Clock
+- Files / Receive Files
+- SD / Storage
+- Touch/calibração
+- Display/MADCTL
+- PNG/JPEG
+- ícone IR da Home
+- pinagem

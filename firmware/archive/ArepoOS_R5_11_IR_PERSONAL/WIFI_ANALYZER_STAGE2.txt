@@ -1,0 +1,69 @@
+AREPO OS R5.1 — WI-FI ANALYZER STAGE 2 + REDRAW REFINEMENT
+
+BASE:
+ArepoOS_R5_1_WIFI_AN1
+Validated by the user on hardware.
+
+CHANGES LIMITED TO:
+
+1) WI-FI ANALYZER ANTI-SPIKE
+- Same-viewport selection: redraw only old/new rows.
+- Scroll/viewport change: redraw only the list body (464x219).
+- Header/footer are no longer repainted during list scroll.
+- Hitting UP/DOWN at a hard boundary does not dirty the screen.
+- No sprites introduced.
+
+2) STAGE 2 — SD VENDOR DATABASE
+New files:
+  /MiniOS/data/oui_br.csv
+  /MiniOS/data/router_br.csv
+
+oui_br.csv:
+- OUI -> hardware vendor
+- editable on SD without recompiling
+
+router_br.csv:
+- visible SSID prefix -> friendly brand hint
+- heuristic only
+- displayed separately from Vendor OUI
+
+AP DETAILS now shows:
+- VENDOR
+- BRAND HINT
+- DB status
+
+If SD/database is unavailable:
+- firmware uses the small historical MiniOS OUI fallback table
+- Brand Hint remains "-"
+
+3) IR REMOTE BACK PATH
+- IR Remote is a Home app now.
+- BACK from IR Remote returns directly to HOME.
+- It no longer routes through SYSTEM.
+
+NOT CHANGED:
+- arepo_wifi.cpp / arepo_wifi.h
+- Wi-Fi connection/autoreconnect/NVS
+- Phone Link
+- Media
+- Inbox
+- Clock
+- Files / Receive Files
+- HID
+- IR send implementations/protocols
+- System UI/icons
+- touch calibration
+- display/MADCTL
+- pinning
+- Flash/PSRAM/partition settings
+
+SD COPY:
+Merge:
+  SD_ASSETS/MiniOS/data/
+
+into:
+  /MiniOS/data/
+
+Required new files:
+  oui_br.csv
+  router_br.csv

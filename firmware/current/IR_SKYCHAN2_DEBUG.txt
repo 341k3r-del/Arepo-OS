@@ -1,0 +1,55 @@
+AREPO OS R5.1 — IR SKYCHAN2
+
+ROOT-CAUSE REVIEW OF SKY CHANNEL SEQUENCE
+
+The channel composition buffer itself was structurally sound:
+- char[5], maximum 4 digits
+- null terminated after append/backspace
+- no mutation during the old send loop
+- cleared only at the end of the old sequence
+
+Two robustness defects were corrected:
+1) The old inter-digit spacing was only 140 ms.
+2) The return value from the individual SKY send was ignored, so the
+   sequence could continue and the buffer could clear after a failed digit.
+
+NEW SEND SEQUENCE:
+- Copy complete channel buffer to local immutable digits[5]
+- 260 ms clean pre-sequence idle guard
+- send digit
+- verify send_action() return
+- 320 ms inter-digit spacing after each completed raw frame
+- 220 ms post-sequence guard
+- clear buffer only if all digits returned success
+- if any digit fails, abort and keep the complete channel in the UI
+  so OK can retry
+
+SERIAL DIAGNOSTICS:
+Example:
+[SKY-CHAN] BEGIN channel=410 digits=3 t=...
+[SKY-CHAN] DIGIT 1/3='4' ok=1 start=... end=... dur=...
+[SKY-CHAN] DIGIT 2/3='1' ok=1 ...
+[SKY-CHAN] DIGIT 3/3='0' ok=1 ...
+[SKY-CHAN] COMPLETE channel=410 t=...
+
+If the TV still shows 10 while Serial reports all three digits OK, then the
+remaining issue is receiver/protocol timing or the raw SKY profile rather
+than the AREPO channel buffer.
+
+UNCHANGED:
+- arepo_ir.cpp / arepo_ir.h
+- SKY raw code arrays
+- Samsung
+- Multilaser
+- H-Buster
+- LG AC
+- Wi-Fi/MACFULL
+- Files
+- Clock
+- System
+- Phone
+- Media
+- HID
+- Storage
+- Display/Images
+- SD assets

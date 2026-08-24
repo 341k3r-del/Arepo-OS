@@ -1,0 +1,13 @@
+AREPO OS R5.1 — IR SKYCHAN1
+
+Only SKY channel composition changed.
+
+- 0-9 append to a 4-digit CHANNEL buffer.
+- No digit transmits immediately.
+- OK sends the complete digit sequence with 140 ms between digits.
+- BACK removes the last buffered digit.
+- Buffer clears after send or leaving SKY.
+- Tiny SKY-only field redraw; no full-screen redraw.
+- arepo_ir.cpp/.h unchanged.
+- Samsung, Multilaser, H-Buster, LG AC unchanged.
+- Wi-Fi/MACFULL, Files, Clock, System, Phone, Media, HID and SD unchanged.

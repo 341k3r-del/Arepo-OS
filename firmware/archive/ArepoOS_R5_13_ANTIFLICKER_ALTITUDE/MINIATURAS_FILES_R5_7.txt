@@ -1,0 +1,15 @@
+AREPO OS R5.7 - MINIATURAS REAIS EM FILES
+
+BASE PRESERVADA
+A R5.7 parte da R5.6 confirmada fisicamente. A ordem display, SD e splash nao
+foi alterada.
+
+ALTERACAO LOCALIZADA
+1. JPG, JPEG e PNG visiveis na lista sao carregados pelo decodificador que ja
+   existia no modulo images.
+2. O frame da PSRAM e reduzido para 30x29 no lugar do icone generico.
+3. Pastas, documentos e imagens que falharem continuam com o icone anterior.
+4. A mesma imagem em cache nao e decodificada novamente durante o redesenho.
+
+Nenhuma mudanca foi feita no SD, SPI, splash, servidor de foto, Android,
+navegacao, exclusao, renomeacao ou movimentacao de arquivos.

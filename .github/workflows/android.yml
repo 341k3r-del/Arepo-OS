@@ -1,0 +1,41 @@
+name: Android
+
+on:
+  push:
+    paths:
+      - "android/current/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "android/current/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android/current
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - name: Instalar Android SDK 37
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Compilar APK de depuração
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESP32-GO-Fase29-debug
+          path: android/current/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+

@@ -1,0 +1,73 @@
+AREPO OS R5.1 — WI-FI ANALYZER STAGE 1
+
+BASE:
+ArepoOS_R5_1_SYS_HQ1
+(visual System baseline validated by the user)
+
+SCOPE — ONLY STAGE 1:
+Restored Wi-Fi scan list and rich AP Details screen.
+
+WI-FI MAIN:
+- Existing service/status/SSID/IP/NTP preserved.
+- Existing CONNECT/FORGET/BACK behavior preserved.
+- SCAN still starts the existing asynchronous scan.
+- When a completed scan exists, the same button becomes NETWORKS and opens
+  the analyzer list. No Wi-Fi service rewrite.
+
+WI-FI NETWORKS:
+- SSID
+- Channel
+- RSSI dBm
+- Security
+- RSSI %
+- 5 visible rows
+- joystick UP/DOWN = spatial vertical, no wrap
+- encoder = sequential vertical, no wrap
+- touch = direct row
+- press = AP DETAILS
+- BACK/joystick LEFT = return to Wi-Fi
+
+AP DETAILS — ALL FIELDS FROM THE HISTORICAL REFERENCE:
+- MAC Scope
+- MAC Type
+- RSSI
+- RSSI %
+- Channel
+- Band
+- Security
+- Security Raw
+- AP Index
+- Total APs
+- SSID
+- SSID Length
+- Hidden
+- BSSID
+- MAC Raw
+- First Byte
+- OUI
+- Vendor
+
+STAGE 1 VENDOR:
+Vendor remains UNKNOWN by design.
+The field is preserved, but the SD-backed OUI/vendor database belongs to
+Stage 2 and is NOT implemented in this package.
+
+NOT CHANGED:
+- Wi-Fi auto reconnect / saved credentials / NVS
+- Phone Link
+- Media
+- Inbox
+- Clock
+- Files / Receive Files
+- HID Mouse
+- IR Samsung / Multilaser / LG AC
+- System / System icons
+- SD assets
+- touch calibration
+- display / MADCTL
+- pin mapping
+- Flash/PSRAM/partition configuration
+
+SD:
+No new SD file is required for Stage 1.
+Do not replace any existing assets.

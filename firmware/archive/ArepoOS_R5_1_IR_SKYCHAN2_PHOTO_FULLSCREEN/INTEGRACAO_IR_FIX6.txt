@@ -1,0 +1,31 @@
+AREPO OS R5.1 FIX6 + IR SAMSUNG
+
+BASELINE
+- Derivada diretamente da ArepoOS_R5_1_FIX6 validada em hardware.
+- Nenhum subsistema existente foi removido.
+
+HARDWARE IR VALIDADO
+GPIO1 -> resistor 220 ohms -> LED IR -> GND
+
+INTEGRACAO
+- Novo modulo: arepo_ir.cpp / arepo_ir.h
+- GPIO1 declarado em arepo_board.h como IR_TX.
+- IR inicializado no setup.
+- SYSTEM ganhou item IR REMOTE.
+- Tela IR REMOTE possui SAMSUNG POWER e BACK.
+- SAMSUNG POWER transmite o mesmo comando do sketch isolado validado:
+  sendSamsung(0x07, 0x02, 0)
+
+CONTROLES
+- Encoder/joystick: selecionam POWER ou BACK.
+- Pressao encoder/joystick: executa item.
+- Touch: selecao direta.
+- Joystick esquerda / back global: retorna ao SYSTEM.
+
+BIBLIOTECA
+IRremote by Armin Joachimsmeyer.
+
+IR5 CORRECAO:
+- Emissor IR fixado explicitamente em GPIO1 via IR_SEND_PIN.
+- Feedback LED interno da biblioteca IRremote desativado.
+- IR_SEND_PIN fixado em GPIO1 em tempo de compilacao; sem uso de setSendPin(), que nao existe nesta versao da IRremote.

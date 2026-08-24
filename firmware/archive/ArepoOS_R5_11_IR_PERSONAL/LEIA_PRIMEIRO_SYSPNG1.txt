@@ -1,0 +1,13 @@
+AREPO OS R5.1 SYSPNG1
+
+Mudanças cirúrgicas:
+- System: INFO, HID MOUSE, RESET e BACK agora usam PNG
+- System: contraste melhor na linha selecionada
+- Files: contraste melhor na linha selecionada
+
+Todo o resto foi preservado.
+
+SD:
+Copie/mescle a pasta:
+SD_ASSETS/MiniOS/assets/status/
+no cartão, para incluir os novos PNGs.

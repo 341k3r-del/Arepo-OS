@@ -1,0 +1,17 @@
+AREPO OS — PNG ASSETS
+
+1. Desligue o ESP32-S3.
+2. Coloque o microSD no computador.
+3. Abra a pasta SD_ASSETS deste pacote.
+4. Copie a pasta MiniOS para a raiz do microSD.
+5. Quando o Windows perguntar, escolha MESCLAR pastas.
+6. Não apague a pasta /MiniOS existente.
+7. Confirme que existem:
+   /MiniOS/assets/icons/phone.png
+   /MiniOS/assets/status/wifi.png
+   /MiniOS/assets/status/notification.png
+8. Ejete o microSD com segurança.
+9. Coloque o cartão no ESP32-S3.
+10. Ligue o ESP32-S3.
+
+A ausência de algum PNG não bloqueia o boot: há fallback.

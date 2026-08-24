@@ -1,0 +1,21 @@
+AREPO OS R5.1 HOME IR SYSTEM1 FIX1
+
+CAUSA DO ERRO ANTERIOR:
+O patch do System foi aplicado sobre a declaração antecipada
+draw_system_row() no topo de arepo_ui.cpp, em vez da implementação real.
+Isso removeu/deslocou uma grande região do arquivo e gerou erros em cascata:
+C_TEXT, C_BG, draw_header, draw_button, draw_home_full etc.
+
+CORREÇÃO:
+1. arepo_ui.cpp restaurado integralmente a partir da REMOTE4 funcional.
+2. Alteração do System reaplicada apenas na implementação real de
+   draw_system_row(), depois que todas as constantes e helpers já existem.
+3. PHONE LINK substitui IR REMOTE no menu System.
+4. Visual Files-like preservado.
+5. Nenhum outro módulo foi reescrito.
+
+HOME / PHONE LINK / ÍCONE IR:
+Preservados da HOME_IR_SYSTEM1.
+
+VALIDAÇÃO:
+Estática/estrutural. Arduino toolchain não está instalado neste ambiente.

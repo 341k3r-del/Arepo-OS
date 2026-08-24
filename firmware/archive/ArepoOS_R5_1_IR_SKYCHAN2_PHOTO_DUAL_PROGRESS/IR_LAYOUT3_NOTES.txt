@@ -1,0 +1,34 @@
+AREPO OS R5.1 — IR LAYOUT3
+
+Purpose:
+Correct IR layouts only.
+
+Changed:
+- Dedicated Samsung layout
+- Dedicated Multilaser layout
+- Dedicated SKY layout
+- Dedicated H-Buster layout
+- LG AC untouched
+- Removed duplicated IR REMOTE title
+- Removed FULL2 debug marker
+- Dedicated touch hitboxes match the drawn buttons
+
+Not changed:
+- Samsung TX codes/protocol
+- Multilaser TX codes/protocol
+- SKY TX raw table
+- H-Buster TX remains blocked where unverified
+- LG AC implementation
+- Wi-Fi/MACFULL
+- Files
+- Clock
+- System
+- Phone
+- Media
+- HID
+- Storage
+- SD assets
+- pins/display/touch calibration
+
+Validation:
+Static/structural only. Hardware layout validation is next.

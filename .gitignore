@@ -1,0 +1,40 @@
+# Sistemas e IDEs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Android / Gradle
+**/.gradle/
+**/.kotlin/
+**/build/
+**/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Arduino / ESP32
+**/build_*/
+*.bin
+*.elf
+*.map
+*.hex
+*.uf2
+
+# Credenciais e arquivos locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+
+# Anexos e temporários do ambiente de desenvolvimento
+.codex-remote-attachments/
+*.tmp
+*.bak
+*.log
+
+

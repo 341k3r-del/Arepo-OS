@@ -1,0 +1,20 @@
+AREPO OS R5.5 - CORRECAO DE SD NO COLD BOOT
+
+CAUSA ENCONTRADA
+Os CS de TFT, touch e SD eram configurados como OUTPUT antes de receberem HIGH.
+Além disso, essa configuração só acontecia depois de Serial.begin() e delay(250).
+Com o cartão inserido durante a energização, o SD_CS podia flutuar ou gerar um
+pulso LOW e deixar o cartão fora do estado SPI. O RETEST não recuperava esse
+estado; retirar e recolocar o cartão fazia um power-cycle e explicava por que
+ele voltava a funcionar.
+
+CORRECAO
+1. Preparar todos os CS na primeira instrução de setup().
+2. Ativar INPUT_PULLUP, carregar o latch HIGH e só depois habilitar OUTPUT.
+3. Repetir a ordem sem pulso na abertura/reabertura do SPI e no RETEST do SD.
+4. Preservar o protocolo, a interface, o splash, os ícones e o servidor de foto.
+
+TESTE FISICO NECESSARIO
+Desligar totalmente a alimentação, deixar o cartão inserido e religar. Um
+reset/upload por USB não substitui esse teste porque pode manter o cartão
+energizado. Confirmar que o splash indica CARTAO SD e os PNG aparecem na Home.

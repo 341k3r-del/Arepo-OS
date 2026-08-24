@@ -1,0 +1,24 @@
+AREPO OS - FASE F - BIBLIOTECAS
+
+Esta fase passa a usar novamente as bibliotecas de imagem que já faziam
+parte da golden baseline R5.1:
+
+1. PNGdec
+2. TJpg_Decoder
+
+O firmware NÃO usa TFT_eSPI nesta nova arquitetura.
+O display continua usando arepo_display + arepo_spi.
+
+Não altere User_Setup.h de TFT_eSPI para esta fase.
+
+PNG:
+- RGB565 cache em PSRAM.
+- PNG esperado para launcher/teste: RGBA / Truecolor + Alpha / 8 bits.
+- fonte máxima aceita nesta fase: 1600x1600.
+
+JPEG:
+- cache de preview 320x180 em PSRAM.
+- JPEG baseline (não-progressivo) recomendado para o teste.
+
+IRremote by Armin Joachimsmeyer
+- Necessaria para o modulo IR TX integrado nesta revisao.

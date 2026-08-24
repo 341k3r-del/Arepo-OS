@@ -1,0 +1,29 @@
+AREPO OS R5.1 — IR FULL2 FIX
+
+This package corrects the IR_FULL1 integration problem.
+
+VISIBLE PROOF ON HARDWARE:
+IR Remote must show:
+  SAMSUNG | MULTI | SKY | H-BUSTER | LG AC
+and the small green text:
+  FULL2
+
+If FULL2 is not visible, the board is not running this package.
+
+CHANGES FROM FULL1:
+- Five IR profiles are simultaneously visible as tabs.
+- Touching a tab jumps directly to that profile.
+- Fixed profile delta handling so direct jumps can move more than one profile.
+- SKY is immediately visible and has GUIDE / MENU / LIST / navigation /
+  channel / numeric controls.
+- Multilaser and Samsung remain available with their validated TX core.
+- H-Buster HBTV-32D03HD / HTR-D19 layout is visible. Unverified payloads
+  remain blocked rather than fabricated.
+- LG AC remains available as its dedicated stateful A/C screen.
+- SKY raw transmission now uses the generic IRremote sendRaw API.
+
+REGRESSION FIREWALL:
+Wi-Fi, MACFULL database, Files, Clock, System, Phone, Media, HID, Storage,
+display and all SD assets are unchanged from FULL1/MACFULL1.
+
+NO NEW SD ASSETS.

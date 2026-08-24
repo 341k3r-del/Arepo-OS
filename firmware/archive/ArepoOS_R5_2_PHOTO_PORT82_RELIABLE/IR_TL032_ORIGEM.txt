@@ -1,0 +1,22 @@
+AREPO OS — PERFIL IR MULTILASER TL032
+
+TV identificada pelo usuário:
+Model: TL032
+SW: TL032.V2_20220215
+
+EVIDÊNCIA DE COMPATIBILIDADE:
+- Há relato específico de uma Multilaser TL032 funcionando com o
+  perfil de controle remoto Caixun em Fire TV.
+- A base de IR usada é Caixun_2085 / xm_1_1131, originada do
+  Mi Remote Database e publicada em formato de sinais IR.
+- Os sinais dessa variante formam um conjunto coerente dos 13 botões
+  e decodificam como endereço NEC estendido 0x7F00 com comandos
+  de 8 bits.
+
+IMPLEMENTAÇÃO:
+IrSender.sendNEC(0x7F00, command, 0)
+
+STATUS:
+CANDIDATO — não validado fisicamente ainda na TL032 do usuário.
+
+A tabela Samsung não foi modificada.

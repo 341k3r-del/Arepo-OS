@@ -1,0 +1,46 @@
+AREPO OS R5.1 — HOME IR + SYSTEM UI 1
+
+BASE:
+ArepoOS_R5_1_IR_REMOTE4
+
+HOME NOVA:
+WI-FI | IR REMOTE | MOUSE | MEDIA | INBOX | CLOCK | FILES | SYSTEM
+
+PHONE LINK:
+- continua inicializado no boot;
+- não depende mais de abrir uma tela PHONE;
+- se o Android app ainda não está ativo e advertising fechou, o serviço
+  reabre advertising automaticamente em background;
+- System mostra CONNECTED, BLE LINK, WAITING ou STARTING;
+- pressionar a linha Phone Link apenas força refresh do advertising.
+
+SYSTEM:
+INFO
+HID MOUSE
+SD CARD
+PHONE LINK
+RESET
+BACK
+
+VISUAL SYSTEM:
+- rows arredondadas no estilo de Files;
+- ícone pequeno à esquerda;
+- título + subtítulo;
+- status à direita;
+- mouse, SD e Phone reutilizam os PNGs de status já cacheados;
+- Info, Reset e Back têm glyphs diretos no TFT;
+- sem sprites.
+
+NOVO ÍCONE HOME:
+SD_ASSETS/MiniOS/assets/icons/ir_remote.png
+Tamanho: 56x56 RGBA.
+
+COPIAR PARA O SD:
+ /MiniOS/assets/icons/ir_remote.png
+
+Só esse PNG novo precisa ser copiado; os outros assets permanecem.
+
+NÃO ALTERADO:
+Samsung IR, Multilaser IR, LG AC, Media, HID Mouse, Wi-Fi service, Inbox,
+Clock, Files, Receive Files, SD/Storage, Touch/calibração, Display/MADCTL,
+Images/PNG/JPEG, album art, GPIO1 IR e demais funções/pinagem.

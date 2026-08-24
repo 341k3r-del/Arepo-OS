@@ -1,0 +1,45 @@
+AREPO OS R5.1 SYS HQ1
+
+BASE:
+ArepoOS_R5_1_SYSPNG1
+
+ALTERAÇÃO:
+Somente a qualidade visual de quatro assets do System:
+- info.png
+- mouse.png
+- reset.png
+- back.png
+
+Os quatro foram refeitos em alta resolução e reduzidos de forma controlada
+para 24x24 RGBA, com transparência preservada e conteúdo centralizado.
+
+NÃO ALTERADO:
+- lógica do System
+- contraste do System
+- contraste do Files
+- Home
+- Wi-Fi
+- Phone Link residente
+- Media
+- Inbox
+- Clock
+- Files / Receive Files
+- HID
+- IR Samsung / Multilaser / LG AC
+- SD / Storage
+- touch / navegação
+- display / MADCTL
+- pinagem
+- partições
+- PSRAM
+- USB CDC
+
+SD:
+Copiar/mesclar:
+SD_ASSETS/MiniOS/assets/status/
+
+Os quatro arquivos relevantes são:
+info.png
+mouse.png
+reset.png
+back.png

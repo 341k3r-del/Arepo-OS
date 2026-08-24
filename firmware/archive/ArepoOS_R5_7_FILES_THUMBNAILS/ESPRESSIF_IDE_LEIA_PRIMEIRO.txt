@@ -1,0 +1,35 @@
+AREPO OS R5.1 IR SKYCHAN2 - ESPRESSIF IDE
+=========================================
+
+Esta pasta e uma copia de trabalho. A baseline original permanece em:
+C:\Users\SEU_USUARIO\Documents\Arduino\ArepoOS_R5_1_IR_SKYCHAN2\ArepoOS_R5_1_IR_SKYCHAN2
+
+BUILD NA IDE
+------------
+Use Project > Build Project ou Ctrl+B.
+
+O builder usa Arduino CLI 1.5.1, core ESP32 3.3.11 e as opcoes validadas:
+- ESP32S3 Dev Module
+- CPU 240 MHz
+- Flash 16 MB
+- Huge APP
+- OPI PSRAM
+- Hardware CDC/JTAG
+- USB CDC On Boot habilitado
+- Upload 921600
+
+GRAVACAO
+--------
+Nao e automatica, para evitar selecionar ou apagar a placa errada.
+Depois de confirmar a porta COM, execute:
+tools\upload_arepo.cmd COMx
+
+DEPENDENCIAS VALIDAS
+--------------------
+- PNGdec 1.1.6
+- TJpg_Decoder 1.1.0
+- IRremote 4.7.1
+
+A compilacao valida o software. Display, touch, SD, BLE, Wi-Fi, IR e HID
+precisam ser confirmados fisicamente na placa apos a gravacao.
+

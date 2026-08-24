@@ -1,0 +1,19 @@
+AREPO OS R5.6 - SD ANTES DO SPLASH
+
+ERRO ISOLADO POR COMPARACAO
+R5.2 funcional e R5.3 com splash possuem os mesmos arquivos de storage, SPI
+e display. A mudanca que antecede a falha e boot_splash::begin() antes de
+storage::begin(). O splash limpa a tela, desenha o logo linha por linha e
+atualiza a barra, gerando centenas de transacoes no SPI compartilhado antes
+de o microSD entrar no modo SPI.
+
+ORDEM CORRIGIDA
+1. Protecao inicial dos tres CS.
+2. Inicializacao do controlador do display.
+3. Montagem imediata do SD, sem nenhum desenho entre os passos 2 e 3.
+4. Inicio do splash somente depois de o cartao ja estar em modo SPI.
+5. Exibicao do resultado real da montagem na etapa de 32 por cento.
+6. Inicializacao normal de imagens, Wi-Fi, telefone, HID, musica e arquivos.
+
+A tela de boot foi preservada. A etapa SD continua amarela se a montagem real
+falhar; ela nao mascara o resultado nem executa uma segunda montagem tardia.

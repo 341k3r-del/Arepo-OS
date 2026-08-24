@@ -1,0 +1,26 @@
+ArepoOS_Arduino_PhaseL_Mouse_System/
+|
++-- ArepoOS_Arduino_PhaseK_Golden_UI_Files_BLE_AntiFlicker.ino
++-- arepo_board.*
++-- arepo_boot.*
++-- arepo_system_state.*
++-- arepo_spi.*
++-- arepo_display.*
++-- arepo_input.*
++-- arepo_events.*
++-- arepo_storage.*
++-- arepo_images.*
++-- arepo_wifi.*
++-- arepo_phone.*
++-- arepo_hid.*
++-- arepo_music.*
++-- arepo_clock.*
++-- arepo_files.*
++-- arepo_app_state.*
++-- arepo_ui.*
++-- README_PRIMEIRA_COMPILACAO.txt
++-- BIBLIOTECAS_FASE_F.txt
++-- PACKAGE_SHA256.txt
++-- SD_CARD_CONTENT/
++-- architecture/
++-- golden_baseline/

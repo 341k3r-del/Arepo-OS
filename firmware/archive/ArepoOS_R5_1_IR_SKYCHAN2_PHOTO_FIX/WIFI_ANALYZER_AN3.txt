@@ -1,0 +1,58 @@
+AREPO OS R5.1 — WI-FI ANALYZER AN3
+
+BASE:
+ArepoOS_R5_1_WIFI_AN2
+Validated on hardware by the user.
+
+ONLY THESE POINTS CHANGED:
+
+1. WI-FI NETWORKS REDRAW
+- The 5 rounded network cards are now STATIC during navigation/scroll.
+- Moving selection no longer repaints an entire cyan 460x39 card.
+- Selection is a narrow 3px cyan marker + text emphasis.
+- Same-window movement updates only old/new text regions.
+- When the viewport scrolls, only text/information in the 5 fixed cards
+  is refreshed.
+- Header, footer, card fills and card borders remain untouched.
+- No sprites added.
+
+2. AP DETAILS
+- DB SD READY / DB FALLBACK moved upward to stay inside the NETWORK card.
+
+3. OUI DATABASE EXPANSION
+- oui_br.csv expanded to 120 curated MA-L/OUI prefixes.
+- Intelbras expanded substantially, including 54:BA:D9 seen on hardware.
+- TP-Link, D-Link, ZTE and Huawei coverage expanded.
+- Existing Ubiquiti, MikroTik, Xiaomi, ASUS, Netgear, Cisco, Intel and
+  Espressif entries retained.
+
+4. BRAND HINT DATABASE
+- router_br.csv expanded with common router brands and ISP/default SSID
+  prefixes used in Brazil.
+- Vendor OUI and Brand Hint remain separate.
+
+NOT CHANGED:
+- arepo_wifi.cpp / arepo_wifi.h
+- Wi-Fi connection/autoreconnect/NVS
+- Phone Link
+- Media
+- Inbox
+- Clock
+- Files / Receive Files
+- HID
+- IR implementations and the corrected IR->HOME back path
+- System/icons
+- touch calibration
+- display/MADCTL
+- pinning
+- Flash/PSRAM/partition configuration
+
+SD:
+Merge:
+  SD_ASSETS/MiniOS/data/
+into:
+  /MiniOS/data/
+
+Replace:
+  oui_br.csv
+  router_br.csv

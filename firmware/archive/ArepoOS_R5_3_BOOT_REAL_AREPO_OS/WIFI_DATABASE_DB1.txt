@@ -1,0 +1,32 @@
+AREPO OS R5.1 — WIFI DATABASE DB1
+
+BASE:
+ArepoOS_R5_1_WIFI_AN3
+Validated by the user on hardware.
+
+CODE:
+No firmware module changed.
+Only the SD database files were expanded.
+
+oui_br.csv:
+- 243 OUI entries total
+- Added observed live-scan prefixes:
+  00:22:3F -> NETGEAR
+  18:DE:D7 -> Huawei
+  A8:42:A1 -> TP-Link
+- Expanded TP-Link, NETGEAR, Huawei, ZTE and FiberHome coverage.
+
+router_br.csv:
+- 62 SSID-prefix Brand Hint rules total
+- Added NETGEAR/ORBI/NIGHTHAWK
+- Added FiberHome ONT model/default names
+- Added common Huawei/ZTE/TP-Link model/default-name hints
+
+SD:
+Replace only:
+  /MiniOS/data/oui_br.csv
+  /MiniOS/data/router_br.csv
+
+No code upload is technically required if the AN3 firmware is already
+running: the firmware reads these files from SD dynamically when AP DETAILS
+is opened. The included .ino is identical in behavior to AN3.
