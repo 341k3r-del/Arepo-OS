@@ -58,5 +58,6 @@ Veja a [arquitetura](docs/ARCHITECTURE.md), o [histórico](docs/HISTORY.md) e o 
 
 ## Contribuição e licença
 
-Leia [CONTRIBUTING.md](CONTRIBUTING.md) antes de propor alterações. Uma licença de redistribuição ainda não foi escolhida; até essa decisão, o código é público para consulta e preservação histórica, sem concessão automática de direitos de reutilização.
+Leia [CONTRIBUTING.md](CONTRIBUTING.md) antes de propor alterações. O código, a documentação e as ferramentas próprias do projeto são disponibilizados sob a [Apache License 2.0](LICENSE). Dependências externas mantêm suas licenças originais, conforme [avisos de terceiros](THIRD_PARTY_NOTICES.md). A licença não concede direitos sobre os nomes, logotipos ou identidade visual do Arepo OS além do uso descritivo permitido.
+
 

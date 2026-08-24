@@ -9,3 +9,5 @@
 
 Alterações no firmware devem preservar os módulos não relacionados. Mudanças grandes devem ser divididas em etapas verificáveis, com caminho de retorno claro.
 
+Ao enviar uma contribuição, você concorda que ela seja disponibilizada sob a Apache License 2.0, salvo acordo escrito em contrário.
+
