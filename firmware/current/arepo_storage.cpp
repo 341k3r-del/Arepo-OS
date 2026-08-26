@@ -320,6 +320,7 @@ bool prepare_storage_structure()
         "/MiniOS/config",
         "/MiniOS/config/thumbs",
         "/MiniOS/data",
+        "/MiniOS/data/clima",
         "/MiniOS/downloads",
         "/MiniOS/images",
         "/MiniOS/logs",
@@ -495,6 +496,62 @@ bool retest()
     );
 
     return true;
+}
+
+bool append_climate_history(
+    const char* date_key,
+    const char* csv_line
+)
+{
+    if (
+        !ready() ||
+        date_key == nullptr ||
+        date_key[0] == '\0' ||
+        csv_line == nullptr ||
+        csv_line[0] == '\0'
+    )
+    {
+        return false;
+    }
+
+    constexpr const char* climate_dir =
+        "/MiniOS/data/clima";
+
+    if (
+        !SD.exists(climate_dir) &&
+        !SD.mkdir(climate_dir)
+    )
+    {
+        return false;
+    }
+
+    char path[72];
+    snprintf(
+        path,
+        sizeof(path),
+        "%s/%s.csv",
+        climate_dir,
+        date_key
+    );
+
+    const bool write_header = !SD.exists(path);
+    File file = SD.open(path, FILE_APPEND);
+
+    if (!file)
+        return false;
+
+    if (write_header)
+    {
+        file.println(
+            "hora,modo,temp_c,pressao_hpa,referencia_hpa,"
+            "altitude_m,variacao_m,min_5m,max_5m"
+        );
+    }
+
+    const size_t written = file.println(csv_line);
+    file.flush();
+    file.close();
+    return written > 0;
 }
 
 void close()

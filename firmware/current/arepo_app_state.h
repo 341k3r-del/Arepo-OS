@@ -54,8 +54,14 @@ struct State
 
     int home_selected = 0;
     int placeholder_item = -1;
+    // Climate reference editor: movement only changes focus. A reference is
+    // committed exclusively through the explicit APPLY action.
     int environment_cal_action = 0;
     int previous_environment_cal_action = -1;
+    uint8_t pending_environment_mode = 0;
+    int8_t previous_pending_environment_mode = -1;
+    float environment_known_altitude_m = 0.0f;
+    bool environment_altitude_edit = false;
     int sound_action = 0;
     int previous_sound_action = -1;
     int calendar_year = 2026;

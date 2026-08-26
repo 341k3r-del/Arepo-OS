@@ -743,9 +743,9 @@ bool clock_back_touch(
 )
 {
     return
-        x >= 398 &&
-        y >= 5 &&
-        y < 34;
+        x >= 386 &&
+        y >= 282 &&
+        y < 316;
 }
 
 int clock_tab_at_touch(
@@ -754,8 +754,8 @@ int clock_tab_at_touch(
 )
 {
     if (
-        y < 38 ||
-        y >= 70
+        y < 54 ||
+        y >= 80
     )
     {
         return -1;
@@ -950,12 +950,27 @@ bool top_back_touch(
     int16_t y
 )
 {
-    // Large header hit target. Visual label stays compact,
-    // touch target is intentionally generous.
-    return
-        x >= 350 &&
-        y >= 0 &&
-        y < 52;
+    // The notification bar is informational and never acts as BACK. A small
+    // bottom button is exposed only on screens whose footer is actually free.
+    bool enabled = false;
+
+    switch (g_state.screen)
+    {
+        case arepo::app::Screen::Phone:
+        case arepo::app::Screen::WifiNetworks:
+        case arepo::app::Screen::WifiApDetails:
+        case arepo::app::Screen::Media:
+        case arepo::app::Screen::Inbox:
+        case arepo::app::Screen::InboxDetail:
+        case arepo::app::Screen::IrMenu:
+            enabled = true;
+            break;
+
+        default:
+            break;
+    }
+
+    return enabled && x >= 374 && y >= 276;
 }
 
 void handle_phone_event(
@@ -1524,12 +1539,12 @@ void handle_inbox_event(
             }
 
             if (
-                event.y >= 58 &&
-                event.y < 58 + 5 * 38
+                event.y >= 72 &&
+                event.y < 72 + 5 * 38
             )
             {
                 const int slot =
-                    (event.y - 58) / 38;
+                    (event.y - 72) / 38;
 
                 const int first =
                     max(
@@ -1707,11 +1722,11 @@ int files_touch_slot_from_y(
 {
     // Files-only touch mapping.
     // The visual cards are:
-    //   top = 64 + slot*42
+    //   top = 66 + slot*42
     //   height = 39
     // Use the center of each actual card rather than hard boundaries.
     // This tolerates small local non-linearity/jitter from the resistive panel.
-    constexpr int ROW_TOP = 64;
+    constexpr int ROW_TOP = 66;
     constexpr int ROW_STEP = 42;
     constexpr int ROW_H = 39;
     constexpr int ROW_CENTER_OFFSET = ROW_H / 2; // 19
@@ -2522,7 +2537,16 @@ void reset_calendar_to_today()
 
 void open_environment_calibration()
 {
-    g_state.environment_cal_action = 0;
+    const auto& hardware = arepo::hardware::state();
+
+    g_state.pending_environment_mode =
+        static_cast<uint8_t>(hardware.reference_mode);
+    g_state.previous_pending_environment_mode = -1;
+    g_state.environment_known_altitude_m =
+        hardware.known_altitude_m;
+    g_state.environment_altitude_edit = false;
+    g_state.environment_cal_action =
+        static_cast<int>(g_state.pending_environment_mode);
     g_state.previous_environment_cal_action = -1;
     g_state.screen = arepo::app::Screen::EnvironmentCalibration;
     g_state.full_redraw = true;
@@ -2530,19 +2554,112 @@ void open_environment_calibration()
 
 void close_environment_calibration()
 {
+    g_state.environment_altitude_edit = false;
     g_state.screen = arepo::app::Screen::Environment;
     g_state.full_redraw = true;
 }
 
+void move_environment_calibration_focus(int delta)
+{
+    const int next = constrain(
+        g_state.environment_cal_action + delta,
+        0,
+        4
+    );
+
+    if (next == g_state.environment_cal_action)
+        return;
+
+    g_state.previous_environment_cal_action =
+        g_state.environment_cal_action;
+    g_state.environment_cal_action = next;
+    g_state.selection_dirty = true;
+}
+
+void select_pending_environment_mode(uint8_t mode)
+{
+    g_state.previous_pending_environment_mode =
+        static_cast<int8_t>(g_state.pending_environment_mode);
+    g_state.pending_environment_mode = mode;
+    g_state.content_dirty = true;
+
+    if (
+        mode == static_cast<uint8_t>(
+            arepo::hardware::EnvironmentReferenceMode::KnownAltitude
+        )
+    )
+    {
+        g_state.environment_altitude_edit = true;
+        g_state.full_redraw = true;
+        return;
+    }
+
+    // Choosing is intentionally not applying. Focus moves to APPLY and a
+    // second deliberate press is required before calibration can change.
+    g_state.previous_environment_cal_action =
+        g_state.environment_cal_action;
+    g_state.environment_cal_action = 3;
+    g_state.selection_dirty = true;
+    arepo::sound::navigate();
+}
+
+void finish_known_altitude_edit()
+{
+    g_state.previous_pending_environment_mode =
+        static_cast<int8_t>(g_state.pending_environment_mode);
+    g_state.pending_environment_mode = static_cast<uint8_t>(
+        arepo::hardware::EnvironmentReferenceMode::KnownAltitude
+    );
+    g_state.environment_altitude_edit = false;
+    g_state.environment_cal_action = 3;
+    g_state.previous_environment_cal_action = -1;
+    g_state.full_redraw = true;
+    arepo::sound::navigate();
+}
+
+void adjust_known_altitude(float delta_m)
+{
+    const float next = constrain(
+        g_state.environment_known_altitude_m + delta_m,
+        -500.0f,
+        6000.0f
+    );
+
+    if (fabsf(next - g_state.environment_known_altitude_m) < 0.01f)
+        return;
+
+    g_state.environment_known_altitude_m = next;
+    g_state.content_dirty = true;
+}
+
 void activate_environment_calibration()
 {
-    if (g_state.environment_cal_action == 1)
+    if (g_state.environment_cal_action >= 0 &&
+        g_state.environment_cal_action <= 2)
+    {
+        select_pending_environment_mode(
+            static_cast<uint8_t>(g_state.environment_cal_action)
+        );
+        return;
+    }
+
+    if (g_state.environment_cal_action == 4)
     {
         close_environment_calibration();
         return;
     }
 
-    if (arepo::hardware::calibrate_sea_level_here())
+    const auto mode =
+        static_cast<arepo::hardware::EnvironmentReferenceMode>(
+            g_state.pending_environment_mode
+        );
+
+    if (
+        arepo::hardware::apply_environment_reference(
+            mode,
+            g_state.environment_known_altitude_m
+        )
+    )
     {
         arepo::sound::confirm();
         close_environment_calibration();
@@ -2558,43 +2675,91 @@ void handle_environment_event(const arepo::events::Event& event)
 {
     using arepo::events::Type;
 
+    // Directional movement is deliberately ignored here. The reference can
+    // only be changed after opening the explicit mode button and applying it.
     if (event.type == Type::EncoderPress || event.type == Type::JoystickPress)
         open_environment_calibration();
+    else if (event.type == Type::EncoderLongPress)
+        return_home();
     else if (event.type == Type::TouchPress && event.y >= 264)
         open_environment_calibration();
+}
+
+void handle_environment_altitude_editor_event(
+    const arepo::events::Event& event
+)
+{
+    using arepo::events::Type;
+
+    if (event.type == Type::EncoderNext)
+        adjust_known_altitude(+1.0f);
+    else if (event.type == Type::EncoderPrevious)
+        adjust_known_altitude(-1.0f);
+    else if (event.type == Type::JoystickUp)
+        adjust_known_altitude(+10.0f);
+    else if (event.type == Type::JoystickDown)
+        adjust_known_altitude(-10.0f);
+    else if (event.type == Type::JoystickRight)
+        adjust_known_altitude(+1.0f);
+    else if (event.type == Type::JoystickLeft)
+        adjust_known_altitude(-1.0f);
+    else if (event.type == Type::EncoderPress || event.type == Type::JoystickPress)
+        finish_known_altitude_edit();
+    else if (event.type == Type::EncoderLongPress)
+    {
+        g_state.environment_altitude_edit = false;
+        g_state.full_redraw = true;
+    }
+    else if (event.type == Type::TouchPress && event.y >= 252)
+    {
+        if (event.x < 150)
+            adjust_known_altitude(-10.0f);
+        else if (event.x > 330)
+            adjust_known_altitude(+10.0f);
+        else
+            finish_known_altitude_edit();
+    }
 }
 
 void handle_environment_calibration_event(const arepo::events::Event& event)
 {
     using arepo::events::Type;
 
-    if (
-        event.type == Type::EncoderNext ||
-        event.type == Type::JoystickRight ||
-        event.type == Type::JoystickDown
-    )
+    if (g_state.environment_altitude_edit)
     {
-        if (g_state.environment_cal_action != 1)
-        {
-            g_state.previous_environment_cal_action = g_state.environment_cal_action;
-            g_state.environment_cal_action = 1;
-            g_state.selection_dirty = true;
-        }
+        handle_environment_altitude_editor_event(event);
         return;
     }
 
-    if (
-        event.type == Type::EncoderPrevious ||
-        event.type == Type::JoystickLeft ||
-        event.type == Type::JoystickUp
-    )
+    if (event.type == Type::EncoderNext || event.type == Type::JoystickDown)
     {
-        if (g_state.environment_cal_action != 0)
-        {
-            g_state.previous_environment_cal_action = g_state.environment_cal_action;
-            g_state.environment_cal_action = 0;
-            g_state.selection_dirty = true;
-        }
+        move_environment_calibration_focus(+1);
+        return;
+    }
+
+    if (event.type == Type::EncoderPrevious || event.type == Type::JoystickUp)
+    {
+        move_environment_calibration_focus(-1);
+        return;
+    }
+
+    if (event.type == Type::JoystickRight)
+    {
+        move_environment_calibration_focus(
+            g_state.environment_cal_action < 3
+                ? 3 - g_state.environment_cal_action
+                : 0
+        );
+        return;
+    }
+
+    if (event.type == Type::JoystickLeft && g_state.environment_cal_action >= 3)
+    {
+        g_state.previous_environment_cal_action =
+            g_state.environment_cal_action;
+        g_state.environment_cal_action =
+            static_cast<int>(g_state.pending_environment_mode);
+        g_state.selection_dirty = true;
         return;
     }
 
@@ -2604,15 +2769,33 @@ void handle_environment_calibration_event(const arepo::events::Event& event)
         return;
     }
 
-    if (event.type == Type::TouchPress && event.y >= 258 && event.y <= 305)
+    if (event.type == Type::EncoderLongPress)
     {
-        g_state.previous_environment_cal_action = g_state.environment_cal_action;
-        g_state.environment_cal_action = event.x < 250 ? 0 : 1;
-        g_state.selection_dirty = true;
-        activate_environment_calibration();
+        close_environment_calibration();
+        return;
+    }
+
+    if (event.type == Type::TouchPress)
+    {
+        if (event.y >= 88 && event.y < 208)
+        {
+            const int action = constrain((event.y - 88) / 40, 0, 2);
+            g_state.previous_environment_cal_action =
+                g_state.environment_cal_action;
+            g_state.environment_cal_action = action;
+            g_state.selection_dirty = true;
+            activate_environment_calibration();
+        }
+        else if (event.y >= 264)
+        {
+            g_state.previous_environment_cal_action =
+                g_state.environment_cal_action;
+            g_state.environment_cal_action = event.x < 240 ? 3 : 4;
+            g_state.selection_dirty = true;
+            activate_environment_calibration();
+        }
     }
 }
-
 void handle_calendar_event(const arepo::events::Event& event)
 {
     using arepo::events::Type;
@@ -2811,14 +2994,14 @@ void handle_system_menu_event(
         case Type::TouchPress:
         {
             if (
-                event.y >= 44 &&
+                event.y >= 54 &&
                 event.y <
-                    44 +
+                    54 +
                     SYSTEM_ITEM_COUNT * 43
             )
             {
                 const int item =
-                    (event.y - 44) / 43;
+                    (event.y - 54) / 43;
 
                 if (
                     item >= 0 &&
@@ -4540,19 +4723,12 @@ void handle_event(
             Screen::FileRename
     )
     {
-        // FILES uses the exact R5.1 golden BACK hitbox.
-        // Do not enlarge it: resistive touch near the list must never
-        // become an accidental BACK/HOME action.
-        const bool back_touch =
-            g_state.screen == Screen::Files
-            ? (
-                event.x >= 390 &&
-                event.y <= 34
-            )
-            : top_back_touch(
-                event.x,
-                event.y
-            );
+        // The status bar is display-only. Touch BACK is accepted solely on
+        // an explicitly drawn bottom button; Files keeps its PARENT action.
+        const bool back_touch = top_back_touch(
+            event.x,
+            event.y
+        );
 
         if (back_touch)
         {

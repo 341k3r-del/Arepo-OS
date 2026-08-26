@@ -441,6 +441,99 @@ void system_time_text(
     }
 }
 
+char header_temperature_cache[12] = "";
+bool header_temperature_cache_valid = false;
+bool header_temperature_cache_home = false;
+bool header_temperature_cache_hot = false;
+
+void draw_header_temperature(bool force = false)
+{
+    using namespace arepo::display;
+
+    constexpr uint16_t bar = 0x2104;
+    constexpr uint16_t chip = 0x1082;
+    // The full Home status chip is now part of the permanent Arepo shell.
+    const bool home = true;
+    const auto& hardware = arepo::hardware::state();
+    const bool hot =
+        hardware.bmp_valid && hardware.temperature_c >= 30.0f;
+    const uint16_t value_color =
+        !hardware.bmp_valid
+            ? C_MUTED
+            : (hot ? arepo::display::RED : C_GOOD);
+
+    char temperature[12];
+    snprintf(
+        temperature,
+        sizeof(temperature),
+        hardware.bmp_valid ? "%5.1f C" : " --.- C",
+        hardware.temperature_c
+    );
+    if (char* decimal = strchr(temperature, '.'))
+        *decimal = ',';
+
+    if (
+        !force &&
+        header_temperature_cache_valid &&
+        header_temperature_cache_home == home &&
+        header_temperature_cache_hot == hot &&
+        strcmp(temperature, header_temperature_cache) == 0
+    )
+    {
+        return;
+    }
+
+    if (home)
+    {
+        // Right of the centered clock/date: white outer line, black inner line
+        // and the original dark Arepo fill. Only this rectangle is repainted.
+        constexpr int x = 278;
+        constexpr int y = 9;
+        constexpr int w = 70;
+        constexpr int h = 32;
+
+        fill_rect(x, y, w, h, bar);
+        fill_round_rect(x, y, w, h, 8, C_TEXT);
+        fill_round_rect(x + 1, y + 1, w - 2, h - 2, 7, C_BG);
+        fill_round_rect(x + 3, y + 3, w - 6, h - 6, 6, chip);
+
+        char number[8];
+        snprintf(
+            number,
+            sizeof(number),
+            hardware.bmp_valid ? "%4.1f" : "--.-",
+            hardware.temperature_c
+        );
+        if (char* decimal = strchr(number, '.'))
+            *decimal = ',';
+        draw_text(x + 6, y + 8, number, value_color, chip, 2);
+        draw_text(x + 58, y + 16, "C", C_TEXT, chip, 1);
+    }
+    else
+    {
+        // App headers stay compact so their content coordinates never move.
+        constexpr int x = 291;
+        constexpr int y = 4;
+        constexpr int w = 56;
+        constexpr int h = 24;
+
+        fill_rect(x, y, w, h, bar);
+        fill_round_rect(x, y, w, h, 6, C_TEXT);
+        fill_round_rect(x + 1, y + 1, w - 2, h - 2, 5, C_BG);
+        fill_round_rect(x + 3, y + 3, w - 6, h - 6, 4, chip);
+        draw_text(x + 7, y + 8, temperature, value_color, chip, 1);
+    }
+
+    snprintf(
+        header_temperature_cache,
+        sizeof(header_temperature_cache),
+        "%s",
+        temperature
+    );
+    header_temperature_cache_home = home;
+    header_temperature_cache_hot = hot;
+    header_temperature_cache_valid = true;
+}
 void draw_home_status_bar()
 {
     using namespace arepo::display;
@@ -647,9 +740,9 @@ void draw_home_status_bar()
     // --------------------------------------------------------
 
     fill_rect(
-        328,
+        350,
         11,
-        140,
+        122,
         32,
         bar
     );
@@ -658,7 +751,7 @@ void draw_home_status_bar()
     {
         arepo::images::draw_status_icon(
             StatusIcon::Music,
-            330,
+            352,
             15
         );
     }
@@ -666,7 +759,7 @@ void draw_home_status_bar()
     {
         arepo::images::draw_status_icon(
             StatusIcon::Mouse,
-            330,
+            352,
             15
         );
     }
@@ -675,7 +768,7 @@ void draw_home_status_bar()
     {
         arepo::images::draw_status_icon(
             StatusIcon::Notification,
-            358,
+            376,
             15
         );
     }
@@ -684,7 +777,7 @@ void draw_home_status_bar()
     {
         arepo::images::draw_status_icon(
             StatusIcon::Alarm,
-            386,
+            400,
             15
         );
     }
@@ -713,7 +806,7 @@ void draw_home_status_bar()
             charging
             ? StatusIcon::BatteryCharging
             : StatusIcon::Battery,
-            414,
+            424,
             15
         );
 
@@ -727,7 +820,7 @@ void draw_home_status_bar()
         );
 
         draw_text(
-            440,
+            450,
             20,
             battery,
             C_TEXT,
@@ -735,99 +828,15 @@ void draw_home_status_bar()
             1
         );
     }
+
+    draw_header_temperature(true);
 }
 
 void draw_header()
 {
-    using namespace arepo::display;
-
-    if (
-        arepo::app::state()
-            .screen ==
-        arepo::app::Screen::Home
-    )
-    {
-        draw_home_status_bar();
-        return;
-    }
-
-    constexpr uint16_t bar =
-        0x2104;
-
-    fill_rect(
-        0, 0,
-        WIDTH, 31,
-        bar
-    );
-
-    draw_text(
-        8, 10,
-        current_title(),
-        C_TEXT,
-        bar,
-        1
-    );
-
-    const int unread =
-        arepo::phone::unread_count();
-
-    if (unread > 0)
-    {
-        using arepo::images::StatusIcon;
-
-        if (
-            !arepo::images::draw_status_icon(
-                StatusIcon::Notification,
-                352,
-                3
-            )
-        )
-        {
-            draw_text(
-                354,
-                10,
-                "N",
-                C_WARN,
-                bar,
-                1
-            );
-        }
-
-        char count[8];
-
-        snprintf(
-            count,
-            sizeof(count),
-            "%d",
-            unread
-        );
-
-        draw_text(
-            379,
-            10,
-            count,
-            C_WARN,
-            bar,
-            1
-        );
-    }
-
-    draw_text(
-        425,
-        10,
-        "< BACK",
-        C_TEXT,
-        bar,
-        1
-    );
-
-    fill_rect(
-        0,
-        30,
-        WIDTH,
-        1,
-        C_LINE
-    );
+    // Every application receives the exact same persistent shell bar. App
+    // titles and BACK no longer replace real system information.
+    draw_home_status_bar();
 }
 
 
@@ -1272,47 +1281,97 @@ constexpr uint16_t ENV_CARD = 0x1082;
 
 char env_cache_temperature[16] = "";
 char env_cache_pressure[20] = "";
-char env_cache_altitude[16] = "";
 char env_cache_reference[20] = "";
-char env_cache_status[96] = "";
+char env_cache_altitude[20] = "";
+char env_cache_now[16] = "";
+char env_cache_minimum[16] = "";
+char env_cache_maximum[16] = "";
+char env_cache_mode[48] = "";
+char env_cache_history[72] = "";
 bool env_cache_valid = false;
 
-char cal_cache_pressure[20] = "";
-char cal_cache_reference[20] = "";
-char cal_cache_status[48] = "";
+char cal_cache_sensor[72] = "";
+char cal_cache_edit_value[20] = "";
+int cal_cache_pending_mode = -1;
+int cal_cache_known_altitude = -10000;
 bool cal_cache_valid = false;
 
-void draw_environment_card(int x, int y, int w, int h, const char* label, uint16_t accent)
+void use_decimal_comma(char* text)
 {
-    using namespace arepo::display;
-    fill_round_rect(x, y, w, h, 11, ENV_CARD);
-    draw_home_rounded_border_3(x, y, w, h, 11, C_LINE);
-    fill_round_rect(x + 14, y + 12, 30, 4, 2, accent);
-    draw_text(x + 14, y + 24, label, C_MUTED, ENV_CARD, 1);
+    for (char* cursor = text; cursor != nullptr; )
+    {
+        cursor = strchr(cursor, '.');
+        if (cursor == nullptr)
+            break;
+        *cursor = ',';
+        ++cursor;
+    }
 }
 
-void draw_fixed_value(
-    int x, int y, const char* value, char* cache, size_t cache_size,
-    uint16_t color, uint8_t scale, bool force
+void draw_environment_card(
+    int x,
+    int y,
+    int w,
+    int h,
+    const char* label,
+    uint16_t accent
+)
+{
+    using namespace arepo::display;
+    fill_round_rect(x, y, w, h, 10, ENV_CARD);
+    draw_home_rounded_border_3(x, y, w, h, 10, C_LINE);
+    fill_round_rect(x + 12, y + 9, 26, 3, 2, accent);
+    draw_text(x + 12, y + 18, label, C_MUTED, ENV_CARD, 1);
+}
+
+void draw_environment_field(
+    int x,
+    int y,
+    int w,
+    int h,
+    const char* value,
+    char* cache,
+    size_t cache_size,
+    uint16_t color,
+    uint8_t scale,
+    uint16_t background,
+    bool force
 )
 {
     if (!force && strcmp(value, cache) == 0)
         return;
 
-    arepo::display::draw_text(x, y, value, color, ENV_CARD, scale);
+    arepo::display::fill_rect(x, y, w, h, background);
+    arepo::display::draw_text(
+        x,
+        y,
+        value,
+        color,
+        background,
+        scale
+    );
     snprintf(cache, cache_size, "%s", value);
 }
 
 void draw_environment_static()
 {
     using namespace arepo::display;
-    draw_environment_card(18, 52, 216, 88, "TEMPERATURA", C_GOOD);
-    draw_environment_card(246, 52, 216, 88, "PRESSAO ATMOSFERICA", C_SELECT);
-    draw_environment_card(18, 150, 216, 88, "ALTITUDE APROX.", C_GOOD);
-    draw_environment_card(246, 150, 216, 88, "REFERENCIA NIVEL DO MAR", C_SELECT);
 
-    draw_button(270, 268, 192, 38, "CALIBRAR ZERO", true);
-    draw_text(18, 278, "ENC/JOY: ABRIR", C_MUTED, C_BG, 1);
+    draw_environment_card(18, 54, 140, 58, "TEMPERATURA", C_GOOD);
+    draw_environment_card(170, 54, 140, 58, "PRESSAO REAL", C_SELECT);
+    draw_environment_card(322, 54, 140, 58, "REF. MAR", C_WARN);
+
+    fill_round_rect(18, 114, 444, 118, 12, ENV_CARD);
+    draw_home_rounded_border_3(18, 114, 444, 118, 12, C_LINE);
+    fill_round_rect(32, 127, 34, 4, 2, C_SELECT);
+    draw_text(32, 138, "ALTIMETRO BAROMETRICO", C_MUTED, ENV_CARD, 1);
+    draw_text(32, 157, "VARIACAO AGORA", C_TEXT, ENV_CARD, 1);
+    draw_text(254, 138, "FAIXA DOS ULTIMOS 5 MIN", C_MUTED, ENV_CARD, 1);
+    draw_text(254, 164, "MIN", C_TEXT, ENV_CARD, 1);
+    draw_text(254, 194, "MAX", C_TEXT, ENV_CARD, 1);
+
+    draw_button(258, 272, 204, 36, "ALTERAR MODO", true);
+    draw_text(18, 284, "ENC/JOY: ABRIR", C_MUTED, C_BG, 1);
 }
 
 void draw_environment_dynamic(bool force = false)
@@ -1323,26 +1382,161 @@ void draw_environment_dynamic(bool force = false)
 
     char temperature[16];
     char pressure[20];
-    char altitude[16];
     char reference[20];
-    snprintf(temperature, sizeof(temperature), h.bmp_valid ? "%6.1f C" : "  --.- C", h.temperature_c);
-    snprintf(pressure, sizeof(pressure), h.bmp_valid ? "%7.1f hPa" : "   --.- hPa", h.pressure_hpa);
-    snprintf(altitude, sizeof(altitude), h.bmp_valid ? "%7.0f m" : "   ---- m", h.altitude_m);
-    snprintf(reference, sizeof(reference), "%7.1f hPa", h.sea_level_hpa);
+    char altitude[20];
+    char variation_now[16];
+    char minimum[16];
+    char maximum[16];
 
-    draw_fixed_value(32, 96, temperature, env_cache_temperature, sizeof(env_cache_temperature), h.bmp_valid ? C_GOOD : C_WARN, 2, force);
-    draw_fixed_value(260, 96, pressure, env_cache_pressure, sizeof(env_cache_pressure), h.bmp_valid ? C_TEXT : C_WARN, 2, force);
-    draw_fixed_value(32, 194, altitude, env_cache_altitude, sizeof(env_cache_altitude), h.bmp_valid ? C_GOOD : C_WARN, 2, force);
-    draw_fixed_value(260, 194, reference, env_cache_reference, sizeof(env_cache_reference), C_SELECT, 2, force);
+    snprintf(
+        temperature,
+        sizeof(temperature),
+        h.bmp_valid ? "%5.1f C" : " --,- C",
+        h.temperature_c
+    );
+    snprintf(
+        pressure,
+        sizeof(pressure),
+        h.bmp_valid ? "%6.1f" : "  --,-",
+        h.pressure_hpa
+    );
+    snprintf(reference, sizeof(reference), "%6.1f", h.sea_level_hpa);
+    snprintf(
+        altitude,
+        sizeof(altitude),
+        h.bmp_valid ? "ALT. EST. %+.0f m" : "ALT. EST. ---- m",
+        h.altitude_m
+    );
+    snprintf(
+        variation_now,
+        sizeof(variation_now),
+        h.bmp_valid ? "%+4.0f m" : "  -- m",
+        h.variation_now_m
+    );
+    snprintf(
+        minimum,
+        sizeof(minimum),
+        h.bmp_valid ? "%+4.0f m" : "  -- m",
+        h.variation_min_m
+    );
+    snprintf(
+        maximum,
+        sizeof(maximum),
+        h.bmp_valid ? "%+4.0f m" : "  -- m",
+        h.variation_max_m
+    );
 
-    char status[96];
-    snprintf(status, sizeof(status), "RTC %s  |  BMP280 %s", h.rtc_status.c_str(), h.bmp_status.c_str());
-    if (force || strcmp(status, env_cache_status) != 0)
+    use_decimal_comma(temperature);
+    use_decimal_comma(pressure);
+    use_decimal_comma(reference);
+
+    draw_environment_field(
+        30, 82, 116, 22,
+        temperature,
+        env_cache_temperature,
+        sizeof(env_cache_temperature),
+        h.bmp_valid ? C_GOOD : C_WARN,
+        2, ENV_CARD, force
+    );
+    draw_environment_field(
+        182, 82, 116, 22,
+        pressure,
+        env_cache_pressure,
+        sizeof(env_cache_pressure),
+        h.bmp_valid ? C_TEXT : C_WARN,
+        2, ENV_CARD, force
+    );
+    draw_environment_field(
+        334, 82, 116, 22,
+        reference,
+        env_cache_reference,
+        sizeof(env_cache_reference),
+        C_WARN,
+        2, ENV_CARD, force
+    );
+
+    draw_environment_field(
+        32, 178, 190, 32,
+        variation_now,
+        env_cache_now,
+        sizeof(env_cache_now),
+        h.bmp_valid ? C_GOOD : C_WARN,
+        3, ENV_CARD, force
+    );
+    draw_environment_field(
+        292, 160, 150, 23,
+        minimum,
+        env_cache_minimum,
+        sizeof(env_cache_minimum),
+        h.bmp_valid ? C_SELECT : C_WARN,
+        2, ENV_CARD, force
+    );
+    draw_environment_field(
+        292, 190, 150, 23,
+        maximum,
+        env_cache_maximum,
+        sizeof(env_cache_maximum),
+        h.bmp_valid ? C_GOOD : C_WARN,
+        2, ENV_CARD, force
+    );
+
+    char mode_line[48];
+    snprintf(
+        mode_line,
+        sizeof(mode_line),
+        "MODO: %s  |  %s",
+        arepo::hardware::environment_reference_mode_text(
+            h.reference_mode
+        ),
+        altitude
+    );
+    draw_environment_field(
+        18, 238, 444, 13,
+        mode_line,
+        env_cache_mode,
+        sizeof(env_cache_mode),
+        C_TEXT,
+        1, C_BG, force
+    );
+
+    char history_line[72];
+    const char* sd_text =
+        arepo::storage::ready()
+            ? (
+                h.history_log_attempted && !h.history_log_ok
+                    ? "LOG SD FALHOU"
+                    : "LOG SD PRONTO"
+            )
+            : "SEM SD - RAM ATIVA";
+
+    if (h.history_window_ready)
     {
-        fill_rect(18, 244, 444, 14, C_BG);
-        draw_text(18, 246, status, h.bmp_valid && h.rtc_valid ? C_GOOD : C_WARN, C_BG, 1);
-        snprintf(env_cache_status, sizeof(env_cache_status), "%s", status);
+        snprintf(
+            history_line,
+            sizeof(history_line),
+            "JANELA 5 MIN COMPLETA  |  %s",
+            sd_text
+        );
     }
+    else
+    {
+        snprintf(
+            history_line,
+            sizeof(history_line),
+            "COLETANDO %u/5 MIN  |  %s",
+            static_cast<unsigned>(h.history_minutes),
+            sd_text
+        );
+    }
+
+    draw_environment_field(
+        18, 253, 444, 13,
+        history_line,
+        env_cache_history,
+        sizeof(env_cache_history),
+        h.bmp_valid ? C_MUTED : C_WARN,
+        1, C_BG, force
+    );
 
     env_cache_valid = true;
 }
@@ -1357,67 +1551,226 @@ void draw_environment_screen()
     draw_environment_dynamic(true);
 }
 
+void environment_mode_button_label(
+    int index,
+    char* label,
+    size_t label_size
+)
+{
+    const auto& a = arepo::app::state();
+    const bool pending =
+        a.pending_environment_mode == static_cast<uint8_t>(index);
+    const char* marker = pending ? "> " : "  ";
+
+    if (index == 0)
+    {
+        snprintf(label, label_size, "%sPADRAO ISA  1013,25 hPa", marker);
+    }
+    else if (index == 1)
+    {
+        snprintf(label, label_size, "%sZERO LOCAL  PRESSAO ATUAL", marker);
+    }
+    else
+    {
+        snprintf(
+            label,
+            label_size,
+            "%sALTITUDE CONHECIDA  %.0f m",
+            marker,
+            a.environment_known_altitude_m
+        );
+    }
+}
+
+void draw_environment_calibration_button(int index, bool selected)
+{
+    char label[52];
+
+    if (index >= 0 && index <= 2)
+    {
+        environment_mode_button_label(index, label, sizeof(label));
+        draw_button(32, 88 + index * 40, 416, 34, label, selected);
+    }
+    else if (index == 3)
+    {
+        draw_button(32, 266, 196, 38, "APLICAR MODO", selected);
+    }
+    else if (index == 4)
+    {
+        draw_button(252, 266, 196, 38, "CANCELAR", selected);
+    }
+}
+
 void draw_environment_calibration_buttons()
 {
     const auto& a = arepo::app::state();
-    draw_button(18, 258, 216, 46, "DEFINIR ZERO", a.environment_cal_action == 0);
-    draw_button(246, 258, 216, 46, "VOLTAR", a.environment_cal_action == 1);
+    for (int i = 0; i < 5; ++i)
+        draw_environment_calibration_button(i, a.environment_cal_action == i);
 }
 
 void draw_environment_calibration_selection()
 {
     const auto& a = arepo::app::state();
-    if (a.previous_environment_cal_action >= 0 && a.previous_environment_cal_action < 2)
+
+    if (a.environment_altitude_edit)
+        return;
+
+    if (
+        a.previous_environment_cal_action >= 0 &&
+        a.previous_environment_cal_action < 5
+    )
     {
-        const int old = a.previous_environment_cal_action;
-        draw_button(old == 0 ? 18 : 246, 258, 216, 46, old == 0 ? "DEFINIR ZERO" : "VOLTAR", false);
+        draw_environment_calibration_button(
+            a.previous_environment_cal_action,
+            false
+        );
     }
-    draw_environment_calibration_buttons();
+
+    draw_environment_calibration_button(
+        a.environment_cal_action,
+        true
+    );
 }
 
 void draw_environment_calibration_dynamic(bool force = false)
 {
     using namespace arepo::display;
+    const auto& a = arepo::app::state();
     const auto& h = arepo::hardware::state();
     force = force || !cal_cache_valid;
 
-    char pressure[20];
-    char reference[20];
-    snprintf(pressure, sizeof(pressure), h.bmp_valid ? "%7.1f hPa" : "   --.- hPa", h.pressure_hpa);
-    snprintf(reference, sizeof(reference), "%7.1f hPa", h.sea_level_hpa);
-    draw_fixed_value(42, 174, pressure, cal_cache_pressure, sizeof(cal_cache_pressure), h.bmp_valid ? C_GOOD : C_WARN, 2, force);
-    draw_fixed_value(270, 174, reference, cal_cache_reference, sizeof(cal_cache_reference), C_SELECT, 2, force);
-
-    const char* status = h.bmp_valid ? "SENSOR PRONTO PARA DEFINIR ZERO" : "BMP280 INDISPONIVEL";
-    if (force || strcmp(status, cal_cache_status) != 0)
+    if (a.environment_altitude_edit)
     {
-        fill_rect(18, 222, 444, 18, C_BG);
-        draw_text(18, 224, status, h.bmp_valid ? C_GOOD : C_WARN, C_BG, 1);
-        snprintf(cal_cache_status, sizeof(cal_cache_status), "%s", status);
+        char value[20];
+        snprintf(
+            value,
+            sizeof(value),
+            "%+6.0f m",
+            a.environment_known_altitude_m
+        );
+        draw_environment_field(
+            126, 126, 250, 42,
+            value,
+            cal_cache_edit_value,
+            sizeof(cal_cache_edit_value),
+            C_GOOD,
+            4, ENV_CARD, force
+        );
+        cal_cache_valid = true;
+        return;
     }
+
+    const int known_altitude =
+        static_cast<int>(lroundf(a.environment_known_altitude_m));
+    if (
+        force ||
+        cal_cache_pending_mode != a.pending_environment_mode ||
+        cal_cache_known_altitude != known_altitude
+    )
+    {
+        if (cal_cache_pending_mode >= 0 && cal_cache_pending_mode <= 2)
+        {
+            draw_environment_calibration_button(
+                cal_cache_pending_mode,
+                a.environment_cal_action == cal_cache_pending_mode
+            );
+        }
+        draw_environment_calibration_button(
+            a.pending_environment_mode,
+            a.environment_cal_action == a.pending_environment_mode
+        );
+        cal_cache_pending_mode = a.pending_environment_mode;
+        cal_cache_known_altitude = known_altitude;
+    }
+
+    char sensor[72];
+    if (h.bmp_valid)
+    {
+        snprintf(
+            sensor,
+            sizeof(sensor),
+            "PRESSAO %.1f hPa  |  TEMP %.1f C  |  REF %.2f hPa",
+            h.pressure_hpa,
+            h.temperature_c,
+            h.sea_level_hpa
+        );
+        use_decimal_comma(sensor);
+    }
+    else
+    {
+        snprintf(sensor, sizeof(sensor), "BMP280 INDISPONIVEL");
+    }
+
+    draw_environment_field(
+        32, 222, 416, 14,
+        sensor,
+        cal_cache_sensor,
+        sizeof(cal_cache_sensor),
+        h.bmp_valid ? C_GOOD : C_WARN,
+        1, C_BG, force
+    );
+
+    draw_environment_field(
+        32, 240, 416, 14,
+        "ESCOLHER NAO ALTERA: USE APLICAR",
+        env_cache_altitude,
+        sizeof(env_cache_altitude),
+        C_WARN,
+        1, C_BG, force
+    );
+
     cal_cache_valid = true;
 }
 
-void draw_environment_calibration_screen()
+void draw_environment_altitude_editor()
 {
     using namespace arepo::display;
     fill_screen(C_BG);
     draw_header();
 
-    fill_round_rect(18, 50, 444, 76, 11, ENV_CARD);
-    draw_home_rounded_border_3(18, 50, 444, 76, 11, C_LINE);
-    fill_round_rect(32, 63, 36, 4, 2, C_SELECT);
-    draw_text(32, 76, "POSICIONE O AREPO NO NIVEL DO MAR", C_TEXT, ENV_CARD, 1);
-    draw_text(32, 94, "DEFINIR ZERO SALVA A PRESSAO ATUAL", C_MUTED, ENV_CARD, 1);
+    fill_round_rect(32, 56, 416, 166, 12, ENV_CARD);
+    draw_home_rounded_border_3(32, 56, 416, 166, 12, C_LINE);
+    fill_round_rect(48, 70, 36, 4, 2, C_SELECT);
+    draw_text(48, 84, "INFORME A ALTITUDE CONHECIDA", C_TEXT, ENV_CARD, 2);
+    draw_text(48, 176, "GIRO: +/-1 m   JOY CIMA/BAIXO: +/-10 m", C_MUTED, ENV_CARD, 1);
+    draw_text(48, 194, "PRESSIONE PARA CONFIRMAR", C_GOOD, ENV_CARD, 1);
 
-    draw_environment_card(18, 138, 216, 72, "PRESSAO ATUAL", C_GOOD);
-    draw_environment_card(246, 138, 216, 72, "REFERENCIA SALVA", C_SELECT);
-    draw_environment_calibration_buttons();
+    draw_button(32, 260, 116, 42, "-10 m", false);
+    draw_button(158, 260, 164, 42, "CONFIRMAR", true);
+    draw_button(332, 260, 116, 42, "+10 m", false);
 
+    cal_cache_edit_value[0] = '\0';
     cal_cache_valid = false;
     draw_environment_calibration_dynamic(true);
 }
 
+void draw_environment_calibration_screen()
+{
+    using namespace arepo::display;
+    const auto& a = arepo::app::state();
+
+    if (a.environment_altitude_edit)
+    {
+        draw_environment_altitude_editor();
+        return;
+    }
+
+    fill_screen(C_BG);
+    draw_header();
+
+    fill_round_rect(32, 54, 416, 24, 8, ENV_CARD);
+    draw_home_rounded_border_3(32, 54, 416, 24, 8, C_LINE);
+    draw_text(78, 62, "MODO DE REFERENCIA BAROMETRICA", C_TEXT, ENV_CARD, 1);
+
+    draw_environment_calibration_buttons();
+    draw_text(32, 210, "MOVIMENTO SO NAVEGA; NAO MUDA O MODO", C_MUTED, C_BG, 1);
+
+    cal_cache_sensor[0] = '\0';
+    cal_cache_pending_mode = -1;
+    cal_cache_known_altitude = -10000;
+    cal_cache_valid = false;
+    draw_environment_calibration_dynamic(true);
+}
 const char* sound_button_label(int index)
 {
     static const char* labels[4] =
@@ -1499,7 +1852,7 @@ int calendar_first_weekday(int year, int month)
 void draw_calendar_body()
 {
     using namespace arepo::display;
-    fill_rect(0, 50, WIDTH, HEIGHT - 50, C_BG);
+    fill_rect(0, 52, WIDTH, HEIGHT - 52, C_BG);
 
     const auto& a = arepo::app::state();
     static const char* months[12] =
@@ -1919,32 +2272,7 @@ void draw_centered_text(
 
 void draw_clock_back()
 {
-    using namespace arepo::display;
-
-    fill_rect(
-        398,
-        5,
-        74,
-        27,
-        0x2104
-    );
-
-    fill_rect(
-        398,
-        5,
-        74,
-        2,
-        C_LINE
-    );
-
-    draw_text(
-        414,
-        11,
-        "BACK",
-        C_TEXT,
-        0x2104,
-        1
-    );
+    // BACK lives in the Clock control area; the status bar is never reused.
 }
 
 void draw_clock_tabs()
@@ -1953,9 +2281,9 @@ void draw_clock_tabs()
     using namespace arepo::clock_app;
 
     constexpr int START_X = 8;
-    constexpr int TAB_Y = 38;
+    constexpr int TAB_Y = 54;
     constexpr int TAB_W = 112;
-    constexpr int TAB_H = 30;
+    constexpr int TAB_H = 26;
     constexpr int GAP = 5;
 
     const auto& c =
@@ -2007,7 +2335,7 @@ void draw_clock_tabs()
 
         draw_text(
             x + (TAB_W - chars * 6) / 2,
-            TAB_Y + 11,
+            TAB_Y + 9,
             label,
             selected
             ? C_TEXT
@@ -2029,15 +2357,15 @@ void draw_clock_main_panel_static()
 
     fill_rect(
         18,
-        77,
+        84,
         444,
-        116,
+        109,
         CLOCK_PANEL
     );
 
     fill_rect(
         18,
-        77,
+        84,
         444,
         2,
         CLOCK_ACCENT_DARK
@@ -2426,34 +2754,41 @@ void update_clock_regions()
 }
 
 
+bool screen_uses_bottom_back()
+{
+    using Screen = arepo::app::Screen;
+
+    switch (arepo::app::state().screen)
+    {
+        case Screen::Phone:
+        case Screen::WifiNetworks:
+        case Screen::WifiApDetails:
+        case Screen::Media:
+        case Screen::Inbox:
+        case Screen::InboxDetail:
+        case Screen::IrMenu:
+            return true;
+
+        default:
+            return false;
+    }
+}
+
 void draw_top_back()
 {
+    if (!screen_uses_bottom_back())
+        return;
+
     using namespace arepo::display;
+    constexpr int x = 384;
+    constexpr int y = 286;
+    constexpr int w = 88;
+    constexpr int h = 26;
+    constexpr uint16_t bg = 0x1082;
 
-    fill_rect(
-        398,
-        5,
-        74,
-        27,
-        0x2104
-    );
-
-    fill_rect(
-        398,
-        5,
-        74,
-        2,
-        C_LINE
-    );
-
-    draw_text(
-        414,
-        11,
-        "BACK",
-        C_TEXT,
-        0x2104,
-        1
-    );
+    fill_round_rect(x, y, w, h, 7, bg);
+    draw_round_rect(x, y, w, h, 7, C_LINE);
+    draw_text(x + 19, y + 10, "VOLTAR", C_TEXT, bg, 1);
 }
 
 void draw_status_button(
@@ -3217,11 +3552,11 @@ void draw_wifi_ap_details_screen()
 
     // Two-column adaptation of the historical AP Details screen.
     draw_round_rect(
-        8, 49, 226, 246, 8, C_LINE
+        8, 54, 226, 241, 8, C_LINE
     );
 
     draw_round_rect(
-        242, 49, 230, 246, 8, C_LINE
+        242, 54, 230, 241, 8, C_LINE
     );
 
     draw_text(
@@ -3438,6 +3773,9 @@ void draw_wifi_ap_details_screen()
         C_BG,
         1
     );
+
+    // The detail panels reach the footer, so paint the shell BACK last.
+    draw_top_back();
 }
 
 
@@ -3507,7 +3845,7 @@ void draw_music_cover_region(
 
     fill_rect(
         18,
-        48,
+        54,
         116,
         116,
         0x1082
@@ -3516,13 +3854,13 @@ void draw_music_cover_region(
     if (
         !arepo::images::draw_music_album(
             20,
-            50
+            56
         )
     )
     {
         fill_rect(
             46,
-            76,
+            82,
             60,
             60,
             C_SELECT
@@ -3530,7 +3868,7 @@ void draw_music_cover_region(
 
         draw_text(
             56,
-            100,
+            106,
             "MUSIC",
             C_TEXT,
             C_SELECT,
@@ -3930,8 +4268,8 @@ void draw_media_screen()
         arepo::phone::state();
 
     fill_rect(
-        10, 40,
-        460, 150,
+        10, 52,
+        460, 138,
         0x0841
     );
 
@@ -4028,11 +4366,6 @@ void draw_inbox_screen()
     const auto& p =
         arepo::phone::state();
 
-    draw_text(
-        16, 45,
-        "INBOX",
-        C_TEXT, C_BG, 2
-    );
 
     char counter[40];
 
@@ -4045,7 +4378,7 @@ void draw_inbox_screen()
     );
 
     draw_text(
-        100, 49,
+        16, 56,
         counter,
         C_MUTED, C_BG, 1
     );
@@ -4089,7 +4422,7 @@ void draw_inbox_screen()
             arepo::phone::notification(item);
 
         const int y =
-            58 + slot * 38;
+            72 + slot * 38;
 
         const bool active =
             item == selected;
@@ -4421,7 +4754,7 @@ void draw_files_row(
         f.entries[item];
 
     const int y =
-        64 +
+        66 +
         slot * 42;
 
     constexpr uint16_t normal_bg =
@@ -4588,9 +4921,9 @@ void draw_files_rows()
 
     fill_rect(
         8,
-        62,
+        64,
         464,
-        214,
+        212,
         C_BG
     );
 
@@ -4630,25 +4963,25 @@ void draw_files_screen()
 
     fill_round_rect(
         10,
-        38,
+        52,
         350,
-        20,
-        6,
+        12,
+        4,
         path_bg
     );
 
     draw_round_rect(
         10,
-        38,
+        52,
         350,
-        20,
-        6,
+        12,
+        4,
         C_LINE
     );
 
     draw_text(
         18,
-        45,
+        54,
         short_text(
             f.current_path,
             52
@@ -4893,15 +5226,15 @@ void draw_rename_name_field()
 
     fill_rect(
         14,
-        42,
+        54,
         452,
-        48,
+        36,
         0x10E4
     );
 
     draw_text(
         25,
-        52,
+        58,
         "NEW NAME",
         C_MUTED,
         0x10E4,
@@ -4923,7 +5256,7 @@ void draw_rename_name_field()
 
     draw_text(
         25,
-        69,
+        71,
         full.c_str(),
         C_TEXT,
         0x10E4,
@@ -4934,7 +5267,7 @@ void draw_rename_name_field()
     {
         draw_text(
             330,
-            52,
+            58,
             f.rename_status.c_str(),
             C_WARN,
             0x10E4,
@@ -5133,7 +5466,7 @@ void draw_file_move()
 
     draw_text(
         15,
-        45,
+        54,
         "SELECT DESTINATION",
         C_MUTED,
         C_BG,
@@ -5147,7 +5480,8 @@ void draw_image_viewer()
 {
     using namespace arepo::display;
 
-    // ILI9488 landscape: origin (0,0), full physical area 480x320.
+    // The image keeps its original full-canvas renderer; the permanent shell
+    // is composited last so system information is never hidden.
     fill_screen(BLACK);
 
     if (
@@ -5166,6 +5500,8 @@ void draw_image_viewer()
             1
         );
     }
+
+    draw_header();
 }
 
 void draw_file_share_dynamic()
@@ -6016,7 +6352,7 @@ void draw_system_row(
     }
 
     const int y =
-        44 +
+        54 +
         i * 43;
 
     constexpr uint16_t normal_bg =
@@ -6251,7 +6587,7 @@ void draw_ir_menu()
     draw_top_back();
 
     draw_text(
-        24, 48,
+        24, 54,
         "ESCOLHA O MODO",
         C_MUTED, C_BG, 1
     );
@@ -6273,16 +6609,16 @@ void draw_ir_receiver_dynamic()
 
     const auto& rx = arepo::ir::receiver_state();
 
-    fill_rect(0, 40, WIDTH, 210, C_BG);
+    fill_rect(0, 52, WIDTH, 198, C_BG);
 
     const uint16_t status_bg = 0x1082;
-    fill_round_rect(18, 48, 444, 38, 8, status_bg);
+    fill_round_rect(18, 54, 444, 32, 8, status_bg);
     draw_round_rect(
-        18, 48, 444, 38, 8,
+        18, 54, 444, 32, 8,
         rx.listening ? C_GOOD : C_WARN
     );
     draw_text(
-        34, 61,
+        34, 66,
         rx.listening
             ? "ESCUTANDO NO GPIO2"
             : "RECEPTOR PAUSADO",
@@ -6422,7 +6758,7 @@ void draw_ir_learn_dynamic()
     const auto profile = static_cast<arepo::ir::RemoteProfile>(a.ir_learn_profile);
     const bool existing = arepo::ir::action_learned(profile, a.ir_learn_action);
 
-    fill_rect(0, 40, WIDTH, 210, C_BG);
+    fill_rect(0, 52, WIDTH, 198, C_BG);
 
     char line[96];
     snprintf(
@@ -6910,23 +7246,6 @@ void draw_lg_ac_remote()
     draw_header();
     draw_top_back();
 
-    draw_text(
-        18,
-        48,
-        "IR REMOTE",
-        C_TEXT,
-        C_BG,
-        2
-    );
-
-    draw_text(
-        18,
-        64,
-        "DEVICE",
-        C_MUTED,
-        C_BG,
-        1
-    );
 
     draw_ir_profile_selector();
 
@@ -7309,7 +7628,7 @@ void draw_hid_mouse()
 
     fill_rect(
         18,
-        48,
+        54,
         444,
         58,
         0x1082
@@ -7317,7 +7636,7 @@ void draw_hid_mouse()
 
     draw_text(
         30,
-        61,
+        67,
         "BLE HID",
         C_MUTED,
         0x1082,
@@ -7326,7 +7645,7 @@ void draw_hid_mouse()
 
     draw_text(
         30,
-        80,
+        86,
         connected
         ? "CONNECTED"
         : "WAITING FOR PHONE",
@@ -7416,14 +7735,22 @@ void update()
     const auto& s =
         arepo::app::state();
 
-    // Home status bar follows Wi-Fi/BLE/SD/time automatically without
-    // forcing a launcher redraw. HH:MM means at most one redraw/minute
-    // for time alone.
+    // Temperature is global but owns only its small cached header region.
+    // Checking twice per second is inexpensive; the sensor itself updates at
+    // one-second intervals and identical formatted values cause no drawing.
+    static uint32_t last_temperature_check_ms = 0;
     if (
-        s.screen ==
-            arepo::app::Screen::Home &&
-        !s.full_redraw
+        !s.full_redraw &&
+        millis() - last_temperature_check_ms >= 500UL
     )
+    {
+        last_temperature_check_ms = millis();
+        draw_header_temperature();
+    }
+
+    // The persistent shell bar follows Wi-Fi/BLE/SD/time on every screen.
+    // It owns only y=0..51 and never requests an application redraw.
+    if (!s.full_redraw)
     {
         static String last_signature = "";
         static uint32_t last_check_ms = 0;

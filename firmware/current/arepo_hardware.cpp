@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "arepo_board.h"
+#include "arepo_storage.h"
 
 namespace
 {
@@ -19,6 +20,13 @@ constexpr uint32_t SENSOR_INTERVAL_MS = 1000UL;
 constexpr uint32_t RTC_REFRESH_INTERVAL_MS = 60000UL;
 constexpr uint32_t RTC_NTP_REWRITE_INTERVAL_MS = 21600000UL;
 constexpr uint32_t CALIBRATION_SAVE_DELAY_MS = 1500UL;
+constexpr uint32_t CLIMATE_SAMPLE_INTERVAL_MS = 10000UL;
+constexpr uint32_t CLIMATE_WINDOW_MS = 300000UL;
+constexpr uint32_t CLIMATE_LOG_INTERVAL_MS = 300000UL;
+constexpr uint8_t CLIMATE_HISTORY_CAPACITY = 31;
+constexpr float STANDARD_SEA_LEVEL_HPA = 1013.25f;
+constexpr float AIR_LAPSE_RATE_K_PER_M = 0.0065f;
+constexpr float GAS_LAPSE_EXPONENT = 0.190263f;
 
 arepo::hardware::State g_state;
 Preferences calibration_preferences;
@@ -28,13 +36,250 @@ bool calibration_dirty = false;
 uint32_t last_calibration_change_ms = 0;
 uint32_t last_rtc_refresh_ms = 0;
 
-float altitude_from_pressure(float pressure_hpa, float sea_level_hpa)
+struct ClimateSample
+{
+    uint32_t timestamp_ms = 0;
+    float altitude_m = 0.0f;
+};
+
+ClimateSample climate_samples[CLIMATE_HISTORY_CAPACITY];
+uint8_t climate_history_head = 0;
+uint8_t climate_history_count = 0;
+uint32_t last_climate_sample_ms = 0;
+uint32_t last_climate_log_ms = 0;
+bool filtered_altitude_ready = false;
+float filtered_altitude_m = 0.0f;
+
+float altitude_from_pressure(
+    float pressure_hpa,
+    float sea_level_hpa,
+    float temperature_c
+)
 {
     if (pressure_hpa <= 0.0f || sea_level_hpa <= 0.0f)
         return 0.0f;
 
-    return 44330.0f *
-        (1.0f - powf(pressure_hpa / sea_level_hpa, 0.19029495f));
+    const float temperature_k = constrain(
+        temperature_c + 273.15f,
+        223.15f,
+        333.15f
+    );
+
+    return
+        (temperature_k / AIR_LAPSE_RATE_K_PER_M) *
+        (
+            powf(
+                sea_level_hpa / pressure_hpa,
+                GAS_LAPSE_EXPONENT
+            ) - 1.0f
+        );
+}
+
+float sea_level_from_known_altitude(
+    float pressure_hpa,
+    float temperature_c,
+    float altitude_m
+)
+{
+    const float temperature_k = constrain(
+        temperature_c + 273.15f,
+        223.15f,
+        333.15f
+    );
+
+    const float base =
+        1.0f +
+        AIR_LAPSE_RATE_K_PER_M * altitude_m /
+        temperature_k;
+
+    if (base <= 0.05f)
+        return 0.0f;
+
+    return pressure_hpa * powf(
+        base,
+        1.0f / GAS_LAPSE_EXPONENT
+    );
+}
+
+void reset_altitude_history()
+{
+    climate_history_head = 0;
+    climate_history_count = 0;
+    last_climate_sample_ms = 0;
+    last_climate_log_ms = millis();
+    filtered_altitude_ready = false;
+    filtered_altitude_m = 0.0f;
+
+    g_state.variation_now_m = 0.0f;
+    g_state.variation_min_m = 0.0f;
+    g_state.variation_max_m = 0.0f;
+    g_state.history_minutes = 0;
+    g_state.history_window_ready = false;
+    g_state.history_log_attempted = false;
+    g_state.history_log_ok = false;
+}
+
+void append_climate_sample(uint32_t now_ms, float altitude_m)
+{
+    uint8_t index = 0;
+
+    if (climate_history_count < CLIMATE_HISTORY_CAPACITY)
+    {
+        index = static_cast<uint8_t>(
+            (climate_history_head + climate_history_count) %
+            CLIMATE_HISTORY_CAPACITY
+        );
+        ++climate_history_count;
+    }
+    else
+    {
+        climate_history_head = static_cast<uint8_t>(
+            (climate_history_head + 1) %
+            CLIMATE_HISTORY_CAPACITY
+        );
+        index = static_cast<uint8_t>(
+            (climate_history_head + climate_history_count - 1) %
+            CLIMATE_HISTORY_CAPACITY
+        );
+    }
+
+    climate_samples[index].timestamp_ms = now_ms;
+    climate_samples[index].altitude_m = altitude_m;
+    last_climate_sample_ms = now_ms;
+
+    while (climate_history_count > 1)
+    {
+        const uint32_t age =
+            now_ms -
+            climate_samples[climate_history_head].timestamp_ms;
+
+        if (age <= CLIMATE_WINDOW_MS)
+            break;
+
+        climate_history_head = static_cast<uint8_t>(
+            (climate_history_head + 1) %
+            CLIMATE_HISTORY_CAPACITY
+        );
+        --climate_history_count;
+    }
+}
+
+void calculate_climate_variation(uint32_t now_ms)
+{
+    if (climate_history_count == 0)
+    {
+        g_state.variation_now_m = 0.0f;
+        g_state.variation_min_m = 0.0f;
+        g_state.variation_max_m = 0.0f;
+        g_state.history_minutes = 0;
+        g_state.history_window_ready = false;
+        return;
+    }
+
+    const ClimateSample& oldest =
+        climate_samples[climate_history_head];
+    const float baseline = oldest.altitude_m;
+    float minimum = filtered_altitude_m;
+    float maximum = filtered_altitude_m;
+
+    for (uint8_t i = 0; i < climate_history_count; ++i)
+    {
+        const uint8_t index = static_cast<uint8_t>(
+            (climate_history_head + i) %
+            CLIMATE_HISTORY_CAPACITY
+        );
+        minimum = min(minimum, climate_samples[index].altitude_m);
+        maximum = max(maximum, climate_samples[index].altitude_m);
+    }
+
+    g_state.variation_now_m = filtered_altitude_m - baseline;
+    g_state.variation_min_m = minimum - baseline;
+    g_state.variation_max_m = maximum - baseline;
+
+    const uint32_t span_ms = now_ms - oldest.timestamp_ms;
+    const uint32_t elapsed_minutes = span_ms / 60000UL;
+    g_state.history_minutes = static_cast<uint8_t>(
+        elapsed_minutes > 5UL ? 5UL : elapsed_minutes
+    );
+    g_state.history_window_ready =
+        span_ms >= CLIMATE_WINDOW_MS - CLIMATE_SAMPLE_INTERVAL_MS;
+}
+
+void log_climate_summary(uint32_t now_ms)
+{
+    if (
+        last_climate_log_ms == 0 ||
+        now_ms - last_climate_log_ms < CLIMATE_LOG_INTERVAL_MS
+    )
+    {
+        if (last_climate_log_ms == 0)
+            last_climate_log_ms = now_ms;
+        return;
+    }
+
+    last_climate_log_ms = now_ms;
+
+    char date_key[20] = "uptime";
+    char timestamp[24];
+    snprintf(timestamp, sizeof(timestamp), "UPTIME_%lu", now_ms / 1000UL);
+
+    const time_t epoch = time(nullptr);
+    if (epoch >= 1700000000)
+    {
+        tm info;
+        localtime_r(&epoch, &info);
+        strftime(date_key, sizeof(date_key), "%Y-%m-%d", &info);
+        strftime(timestamp, sizeof(timestamp), "%H:%M:%S", &info);
+    }
+
+    char line[180];
+    snprintf(
+        line,
+        sizeof(line),
+        "%s,%u,%.1f,%.1f,%.2f,%.1f,%.1f,%.1f,%.1f",
+        timestamp,
+        static_cast<unsigned>(g_state.reference_mode),
+        g_state.temperature_c,
+        g_state.pressure_hpa,
+        g_state.sea_level_hpa,
+        g_state.altitude_m,
+        g_state.variation_now_m,
+        g_state.variation_min_m,
+        g_state.variation_max_m
+    );
+
+    g_state.history_log_attempted = true;
+    g_state.history_log_ok =
+        arepo::storage::append_climate_history(date_key, line);
+}
+
+void update_altitude_history(uint32_t now_ms, float raw_altitude_m)
+{
+    if (!filtered_altitude_ready)
+    {
+        filtered_altitude_m = raw_altitude_m;
+        filtered_altitude_ready = true;
+    }
+    else
+    {
+        // The display and five-minute instrument use a light EMA. Raw pressure
+        // remains untouched, while one noisy sample cannot jump the altitude.
+        filtered_altitude_m +=
+            (raw_altitude_m - filtered_altitude_m) * 0.18f;
+    }
+
+    g_state.altitude_m = filtered_altitude_m;
+
+    if (
+        climate_history_count == 0 ||
+        now_ms - last_climate_sample_ms >= CLIMATE_SAMPLE_INTERVAL_MS
+    )
+    {
+        append_climate_sample(now_ms, filtered_altitude_m);
+    }
+
+    calculate_climate_variation(now_ms);
+    log_climate_summary(now_ms);
 }
 
 struct BmpCalibration
@@ -466,30 +711,53 @@ bool read_bmp_measurement()
         static_cast<float>(pressure_pa) / 100.0f;
     const float new_altitude = altitude_from_pressure(
         new_pressure,
-        g_state.sea_level_hpa
+        g_state.sea_level_hpa,
+        new_temperature
     );
 
-    const bool visible_change =
-        !g_state.bmp_valid ||
-        lroundf(g_state.temperature_c * 10.0f) !=
-            lroundf(new_temperature * 10.0f) ||
-        lroundf(g_state.pressure_hpa * 10.0f) !=
-            lroundf(new_pressure * 10.0f) ||
-        lroundf(g_state.altitude_m) != lroundf(new_altitude);
+    const float old_temperature = g_state.temperature_c;
+    const float old_pressure = g_state.pressure_hpa;
+    const float old_altitude = g_state.altitude_m;
+    const float old_now = g_state.variation_now_m;
+    const float old_minimum = g_state.variation_min_m;
+    const float old_maximum = g_state.variation_max_m;
+    const uint8_t old_minutes = g_state.history_minutes;
+    const bool old_window_ready = g_state.history_window_ready;
+    const bool old_log_attempted = g_state.history_log_attempted;
+    const bool old_log_ok = g_state.history_log_ok;
+    const bool was_valid = g_state.bmp_valid;
 
     g_state.temperature_c = new_temperature;
     g_state.pressure_hpa = new_pressure;
-    g_state.altitude_m = new_altitude;
     g_state.bmp_valid = true;
     g_state.bmp_status = "READY";
     g_state.last_sensor_read_ms = millis();
+
+    update_altitude_history(
+        g_state.last_sensor_read_ms,
+        new_altitude
+    );
+
+    const bool visible_change =
+        !was_valid ||
+        lroundf(old_temperature * 10.0f) !=
+            lroundf(g_state.temperature_c * 10.0f) ||
+        lroundf(old_pressure * 10.0f) !=
+            lroundf(g_state.pressure_hpa * 10.0f) ||
+        lroundf(old_altitude) != lroundf(g_state.altitude_m) ||
+        lroundf(old_now) != lroundf(g_state.variation_now_m) ||
+        lroundf(old_minimum) != lroundf(g_state.variation_min_m) ||
+        lroundf(old_maximum) != lroundf(g_state.variation_max_m) ||
+        old_minutes != g_state.history_minutes ||
+        old_window_ready != g_state.history_window_ready ||
+        old_log_attempted != g_state.history_log_attempted ||
+        old_log_ok != g_state.history_log_ok;
 
     if (visible_change)
         ++g_state.generation;
 
     return true;
 }
-
 void begin_bmp()
 {
     if (device_present(BMP_ADDRESS_A))
@@ -555,11 +823,52 @@ void begin()
     g_state = State{};
 
     calibration_preferences.begin("arepo_env", false);
-    g_state.sea_level_hpa = constrain(
-        calibration_preferences.getFloat("sea_hpa", 1013.25f),
+
+    const bool has_saved_mode =
+        calibration_preferences.isKey("ref_mode");
+    const float saved_reference = constrain(
+        calibration_preferences.getFloat(
+            "sea_hpa",
+            STANDARD_SEA_LEVEL_HPA
+        ),
         800.0f,
         1100.0f
     );
+
+    uint8_t saved_mode = calibration_preferences.getUChar(
+        "ref_mode",
+        static_cast<uint8_t>(
+            fabsf(saved_reference - STANDARD_SEA_LEVEL_HPA) > 0.05f
+                ? EnvironmentReferenceMode::LocalZero
+                : EnvironmentReferenceMode::StandardIsa
+        )
+    );
+
+    if (
+        !has_saved_mode &&
+        fabsf(saved_reference - STANDARD_SEA_LEVEL_HPA) > 0.05f
+    )
+    {
+        saved_mode = static_cast<uint8_t>(
+            EnvironmentReferenceMode::LocalZero
+        );
+    }
+
+    if (saved_mode > static_cast<uint8_t>(EnvironmentReferenceMode::KnownAltitude))
+        saved_mode = static_cast<uint8_t>(EnvironmentReferenceMode::StandardIsa);
+
+    g_state.reference_mode =
+        static_cast<EnvironmentReferenceMode>(saved_mode);
+    g_state.sea_level_hpa =
+        g_state.reference_mode == EnvironmentReferenceMode::StandardIsa
+            ? STANDARD_SEA_LEVEL_HPA
+            : saved_reference;
+    g_state.known_altitude_m = constrain(
+        calibration_preferences.getFloat("known_m", 0.0f),
+        -500.0f,
+        6000.0f
+    );
+    reset_altitude_history();
 
     setenv("TZ", "BRT3", 1);
     tzset();
@@ -612,6 +921,11 @@ void update(bool ntp_synchronized)
     )
     {
         calibration_preferences.putFloat("sea_hpa", g_state.sea_level_hpa);
+        calibration_preferences.putFloat("known_m", g_state.known_altitude_m);
+        calibration_preferences.putUChar(
+            "ref_mode",
+            static_cast<uint8_t>(g_state.reference_mode)
+        );
         calibration_dirty = false;
     }
 
@@ -670,21 +984,87 @@ const State& state()
 
 bool calibrate_sea_level_here()
 {
-    if (!g_state.bmp_valid)
-        return false;
-
-    g_state.sea_level_hpa = constrain(
-        g_state.pressure_hpa,
-        800.0f,
-        1100.0f
+    return apply_environment_reference(
+        EnvironmentReferenceMode::LocalZero,
+        0.0f
     );
-    g_state.altitude_m = 0.0f;
+}
+
+bool apply_environment_reference(
+    EnvironmentReferenceMode mode,
+    float known_altitude_m
+)
+{
+    float new_reference = STANDARD_SEA_LEVEL_HPA;
+    float new_known_altitude = 0.0f;
+
+    if (mode == EnvironmentReferenceMode::LocalZero)
+    {
+        if (!g_state.bmp_valid)
+            return false;
+
+        new_reference = g_state.pressure_hpa;
+    }
+    else if (mode == EnvironmentReferenceMode::KnownAltitude)
+    {
+        if (
+            !g_state.bmp_valid ||
+            known_altitude_m < -500.0f ||
+            known_altitude_m > 6000.0f
+        )
+        {
+            return false;
+        }
+
+        new_known_altitude = known_altitude_m;
+        new_reference = sea_level_from_known_altitude(
+            g_state.pressure_hpa,
+            g_state.temperature_c,
+            known_altitude_m
+        );
+
+        if (new_reference < 800.0f || new_reference > 1100.0f)
+            return false;
+    }
+
+    g_state.reference_mode = mode;
+    g_state.sea_level_hpa = new_reference;
+    g_state.known_altitude_m = new_known_altitude;
+
+    reset_altitude_history();
+
+    if (g_state.bmp_valid)
+    {
+        const float altitude = altitude_from_pressure(
+            g_state.pressure_hpa,
+            g_state.sea_level_hpa,
+            g_state.temperature_c
+        );
+        update_altitude_history(millis(), altitude);
+    }
+
     calibration_dirty = true;
     last_calibration_change_ms = millis();
     ++g_state.generation;
     return true;
 }
 
+const char* environment_reference_mode_text(
+    EnvironmentReferenceMode mode
+)
+{
+    switch (mode)
+    {
+        case EnvironmentReferenceMode::LocalZero:
+            return "ZERO LOCAL";
+
+        case EnvironmentReferenceMode::KnownAltitude:
+            return "ALT. CONHECIDA";
+
+        default:
+            return "PADRAO ISA";
+    }
+}
 bool read_rtc_now()
 {
     if (!g_state.rtc_present)

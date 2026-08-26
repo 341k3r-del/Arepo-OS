@@ -46,6 +46,13 @@ const State& state();
 
 bool ready();
 
+// Appends one compact five-minute climate summary. The folder is created
+// lazily, so the firmware also remains fully operational without an SD card.
+bool append_climate_history(
+    const char* date_key,
+    const char* csv_line
+);
+
 const char* status_text();
 const char* card_type_text();
 
