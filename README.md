@@ -6,6 +6,31 @@ Sistema embarcado experimental para ESP32-S3 com interface gráfica 480 x 320, a
 
 ![Tela de inicialização do Arepo OS](docs/images/boot-preview.png)
 
+## Galeria do sistema
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/gallery/arepo-home-principal.jpg" alt="Home principal do Arepo OS"><br><b>Home principal</b></td>
+<td width="50%"><img src="docs/images/gallery/arepo-home-aplicativos.jpg" alt="Segunda página de aplicativos"><br><b>Clima, sons e calendário</b></td>
+</tr>
+<tr>
+<td><img src="docs/images/gallery/arepo-player-midia.jpg" alt="Player de mídia"><br><b>Player e integração com o telefone</b></td>
+<td><img src="docs/images/gallery/arepo-calendario.jpg" alt="Calendário funcional"><br><b>Calendário com lembretes no SD</b></td>
+</tr>
+<tr>
+<td><img src="docs/images/gallery/arepo-clima.jpg" alt="Instrumento climático"><br><b>Temperatura, pressão e altímetro</b></td>
+<td><img src="docs/images/gallery/arepo-arquivos.jpg" alt="Gerenciador de arquivos"><br><b>Gerenciador de arquivos do microSD</b></td>
+</tr>
+<tr>
+<td><img src="docs/images/gallery/arepo-menu-ir.jpg" alt="Menu infravermelho"><br><b>Transmissor e receptor infravermelho</b></td>
+<td><img src="docs/images/gallery/arepo-controle-ir.jpg" alt="Controle remoto infravermelho"><br><b>Controles IR e sinais aprendidos</b></td>
+</tr>
+<tr>
+<td><img src="docs/images/gallery/arepo-home-barra-global.jpg" alt="Barra global do sistema"><br><b>Barra global com RTC e temperatura</b></td>
+<td><img src="docs/images/gallery/arepo-home-status.jpg" alt="Estado geral do Arepo OS"><br><b>Interface completa no hardware real</b></td>
+</tr>
+</table>
+
 ## O que já funciona
 
 - inicialização visual com progresso real dos subsistemas;
