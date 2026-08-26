@@ -1,14 +1,40 @@
 # Cartão microSD
 
+## Atualização automática recomendada
+
+Com o cartão conectado ao Windows, execute:
+
+```powershell
+.\tools\sync-sd-card.ps1
+```
+
+Também é possível dar dois cliques em `tools/ATUALIZAR_CARTAO_SD.bat`.
+O instalador detecta uma única unidade removível FAT32/exFAT, mescla o pacote
+`sd-card` com a pasta `MiniOS`, cria backup de todo arquivo diferente antes de
+substituí-lo e confirma cada cópia por SHA-256. Ele **não formata o cartão, não
+apaga pastas e não remove fotos, sinais IR, históricos ou configurações**.
+
+Se houver mais de um dispositivo removível conectado, indique o cartão:
+
+```powershell
+.\tools\sync-sd-card.ps1 -DriveLetter D:
+```
+
+Para apenas visualizar o que seria alterado:
+
+```powershell
+.\tools\sync-sd-card.ps1 -WhatIf
+```
+
+## Instalação manual
+
 Copie o conteúdo de `sd-card` para a raiz de um cartão compatível. A estrutura incluída é:
 
 ```text
 MiniOS/
 └── assets/
-    └── icons/
-        ├── calendar.png
-        ├── sound.png
-        └── weather.png
+    ├── icons/          # ícones dos aplicativos da Home
+    └── status/         # ícones permanentes da barra superior
 ```
 
 O sistema também utiliza o SD para imagens recebidas, arquivos do usuário e sinais IR aprendidos.
@@ -19,7 +45,7 @@ O sistema também utiliza o SD para imagens recebidas, arquivos do usuário e si
 - use FAT32 quando aplicável ao cartão;
 - mantenha os nomes e a capitalização das pastas;
 - não remova os ícones enquanto o sistema estiver ligado;
-- faça backup dos sinais IR e das imagens antes de formatar.
+- faça backup dos sinais IR e das imagens antes de formatar;
+- ejete o cartão com segurança no Windows depois da sincronização.
 
 Na inicialização, o Arepo OS tenta montar o cartão antes do carregamento dos PNGs. Se o SD falhar, consulte [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
-
