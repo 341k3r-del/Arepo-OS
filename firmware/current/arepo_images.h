@@ -14,6 +14,13 @@ constexpr int STATUS_ICON_W = 24;
 constexpr int STATUS_ICON_H = 24;
 constexpr int STATUS_ICON_COUNT = 17;
 
+enum class ControlIcon : uint8_t
+{
+    Play, Pause, Stop, Next, Previous,
+    Power, VolumeUp, VolumeDown, Mute, Repeat, Record, Back, Ok,
+    Count
+};
+
 enum class StatusIcon : uint8_t
 {
     Wifi = 0,
@@ -81,6 +88,7 @@ void update();
 // Reload cached PNG assets after SD RETEST or after copying files.
 void reload_launcher_assets();
 void reload_status_assets();
+void reload_control_assets();
 
 // Test files:
 // /MiniOS/images/phase_f_test.png
@@ -107,6 +115,12 @@ bool status_icon_loaded(
 // No SD read or PNG decode happens here.
 bool draw_status_icon(
     StatusIcon icon,
+    int x,
+    int y
+);
+
+bool draw_control_icon(
+    ControlIcon icon,
     int x,
     int y
 );

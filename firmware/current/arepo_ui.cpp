@@ -1266,16 +1266,20 @@ void draw_button(
     fill_rect(x, y, 3, h, border);
     fill_rect(x + w - 3, y, 3, h, border);
 
-    draw_text(
-        x + 18,
-        y + 15,
-        text,
-        selected
-            ? C_GOOD
-            : C_TEXT,
-        0x1082,
-        2
-    );
+    int control = -1;
+    if (strcmp(text, "POWER") == 0) control = static_cast<int>(arepo::images::ControlIcon::Power);
+    else if (strcmp(text, "MUTE") == 0) control = static_cast<int>(arepo::images::ControlIcon::Mute);
+    else if (strcmp(text, "UP") == 0 || strcmp(text, "VOL+") == 0) control = static_cast<int>(arepo::images::ControlIcon::VolumeUp);
+    else if (strcmp(text, "DOWN") == 0 || strcmp(text, "VOL-") == 0) control = static_cast<int>(arepo::images::ControlIcon::VolumeDown);
+    else if (strcmp(text, "LEFT") == 0) control = static_cast<int>(arepo::images::ControlIcon::Previous);
+    else if (strcmp(text, "RIGHT") == 0) control = static_cast<int>(arepo::images::ControlIcon::Next);
+    else if (strcmp(text, "OK") == 0) control = static_cast<int>(arepo::images::ControlIcon::Ok);
+    else if (strcmp(text, "BACK") == 0) control = static_cast<int>(arepo::images::ControlIcon::Back);
+    if (control >= 0 && h >= 32 && w >= 32 &&
+        arepo::images::draw_control_icon(static_cast<arepo::images::ControlIcon>(control),
+            x + (w - 32) / 2, y + (h - 32) / 2))
+        return;
+    draw_text(x + 18, y + 15, text, selected ? C_GOOD : C_TEXT, 0x1082, 2);
 }
 
 constexpr uint16_t ENV_CARD = 0x1082;
@@ -2833,6 +2837,15 @@ void draw_status_button(
     int chars = 0;
     for (const char* p = label; *p; ++p)
         ++chars;
+
+    int control = -1;
+    if (strcmp(label, "PREV") == 0) control = static_cast<int>(arepo::images::ControlIcon::Previous);
+    else if (strcmp(label, "NEXT") == 0) control = static_cast<int>(arepo::images::ControlIcon::Next);
+    else if (strcmp(label, "PLAY/PAUSE") == 0) control = static_cast<int>(arepo::images::ControlIcon::Play);
+    if (control >= 0 && h >= 32 && w >= 32 &&
+        arepo::images::draw_control_icon(static_cast<arepo::images::ControlIcon>(control),
+            x + (w - 32) / 2, y + (h - 32) / 2))
+        return;
 
     draw_text(
         x + max(4, (w - chars * 6) / 2),

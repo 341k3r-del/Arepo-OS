@@ -595,6 +595,7 @@ void handle_storage_event(
                 // If the card was removed, this clears stale cache references
                 // and the Home safely returns to fallback graphics.
                 arepo::images::reload_launcher_assets();
+                arepo::images::reload_control_assets();
 
                 g_state.full_redraw = true;
             }
@@ -617,6 +618,7 @@ void handle_storage_event(
             {
                 arepo::storage::retest();
                 arepo::images::reload_launcher_assets();
+                arepo::images::reload_control_assets();
 
                 g_state.storage_action = 0;
                 g_state.full_redraw = true;

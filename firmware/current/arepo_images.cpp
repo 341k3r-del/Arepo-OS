@@ -1189,6 +1189,67 @@ bool load_jpeg_path(
 
 namespace arepo::images
 {
+constexpr int CONTROL_ICON_W = 32;
+constexpr int CONTROL_ICON_H = 32;
+const char* CONTROL_PATHS[static_cast<int>(ControlIcon::Count)] =
+{
+    "/MiniOS/assets/controls/play_button.png",
+    "/MiniOS/assets/controls/pause_button.png",
+    "/MiniOS/assets/controls/stop_button.png",
+    "/MiniOS/assets/controls/next_button.png",
+    "/MiniOS/assets/controls/previous_button.png",
+    "/MiniOS/assets/controls/power_button.png",
+    "/MiniOS/assets/controls/volume_up_button.png",
+    "/MiniOS/assets/controls/volume_down_button.png",
+    "/MiniOS/assets/controls/mute_button.png",
+    "/MiniOS/assets/controls/repeat_button.png",
+    "/MiniOS/assets/controls/record_button.png",
+    "/MiniOS/assets/controls/back_button.png",
+    "/MiniOS/assets/controls/ok_button.png"
+};
+uint16_t* control_pixels[static_cast<int>(ControlIcon::Count)] = {};
+bool control_loaded[static_cast<int>(ControlIcon::Count)] = {};
+
+void release_control_assets()
+{
+    for (int i=0; i<static_cast<int>(ControlIcon::Count); ++i)
+    {
+        if (control_pixels[i]) { free(control_pixels[i]); control_pixels[i]=nullptr; }
+        control_loaded[i]=false;
+    }
+}
+
+bool load_control_asset(int index)
+{
+    if (index<0 || index>=static_cast<int>(ControlIcon::Count) ||
+        !arepo::storage::ready() || !valid_png_signature(CONTROL_PATHS[index]))
+        return false;
+    const size_t bytes=static_cast<size_t>(CONTROL_ICON_W)*CONTROL_ICON_H*sizeof(uint16_t);
+    control_pixels[index]=static_cast<uint16_t*>(heap_caps_malloc(bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    if (!control_pixels[index]) return false;
+    uint16_t sw=0,sh=0;
+    if (!decode_png_to_cache(CONTROL_PATHS[index],control_pixels[index],CONTROL_ICON_W,CONTROL_ICON_H,CARD_BACKGROUND,false,sw,sh))
+    { free(control_pixels[index]); control_pixels[index]=nullptr; return false; }
+    control_loaded[index]=true;
+    return true;
+}
+
+void reload_control_assets()
+{
+    release_control_assets();
+    if (!g_state.engine_ready || !arepo::storage::ready()) return;
+    for (int i=0; i<static_cast<int>(ControlIcon::Count); ++i) load_control_asset(i);
+}
+
+bool draw_control_icon(ControlIcon icon, int x, int y)
+{
+    const int i=static_cast<int>(icon);
+    if (i<0 || i>=static_cast<int>(ControlIcon::Count) || !control_loaded[i] || !control_pixels[i])
+        return false;
+    arepo::display::push_rgb565(x,y,CONTROL_ICON_W,CONTROL_ICON_H,control_pixels[i]);
+    return true;
+}
+
 
 void begin()
 {
@@ -1216,6 +1277,7 @@ void begin()
 
     reload_launcher_assets();
     reload_status_assets();
+    reload_control_assets();
     load_music_album();
 
     set_result(
