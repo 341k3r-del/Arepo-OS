@@ -49,3 +49,16 @@ O sistema também utiliza o SD para imagens recebidas, arquivos do usuário e si
 - ejete o cartão com segurança no Windows depois da sincronização.
 
 Na inicialização, o Arepo OS tenta montar o cartão antes do carregamento dos PNGs. Se o SD falhar, consulte [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## Ícones de controles
+
+O pacote também inclui MiniOS/assets/controls/ com botões PNG determinísticos:
+
+- teclado numérico 
+um_0.png a 
+um_9.png;
+- reprodução: play_button.png, pause_button.png, stop_button.png, 
+ext_button.png e previous_button.png;
+- controle: power_button.png, olume_up_button.png, olume_down_button.png, mute_button.png, ok_button.png, ack_button.png, epeat_button.png e ecord_button.png.
+
+Eles usam transparência RGBA e o mesmo pacote de tamanhos da interface (56×56). A R5.15 mantém fallback textual até cada tela ser ligada a esses recursos em uma atualização de firmware separada.
