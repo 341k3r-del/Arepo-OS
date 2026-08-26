@@ -29,6 +29,9 @@ constexpr uint32_t SD_MOUNT_FREQUENCIES[] =
 constexpr const char* SD_TEST_FILE =
     "/arepo_sd_test.tmp";
 
+constexpr uint32_t SD_HEALTH_INTERVAL_MS = 15000UL;
+constexpr uint32_t SD_RETRY_INTERVAL_MS = 30000UL;
+
 void set_result(
     arepo::storage::Status status,
     const char* text
@@ -321,6 +324,7 @@ bool prepare_storage_structure()
         "/MiniOS/config/thumbs",
         "/MiniOS/data",
         "/MiniOS/data/clima",
+        "/MiniOS/data/calendar",
         "/MiniOS/downloads",
         "/MiniOS/images",
         "/MiniOS/logs",
@@ -445,8 +449,47 @@ void begin()
     retest();
 }
 
+void update(bool bus_idle)
+{
+    if (!bus_idle)
+        return;
+
+    const uint32_t now = millis();
+
+    if (ready())
+    {
+        if (now - g_state.last_check_ms < SD_HEALTH_INTERVAL_MS)
+            return;
+
+        g_state.last_check_ms = now;
+        if (card_access_healthy())
+        {
+            g_state.last_ok_ms = now;
+            return;
+        }
+
+        ++g_state.runtime_failures;
+        SD.end();
+        g_state.mounted = false;
+        g_state.read_write_ok = false;
+        g_state.structure_ready = false;
+        reset_capacity();
+        set_result(Status::MountFailed, "RUNTIME ACCESS LOST");
+        g_state.next_retry_ms = now + 1000UL;
+        Serial.println("[STORAGE] Runtime access lost; automatic recovery scheduled.");
+        return;
+    }
+
+    if (static_cast<int32_t>(now - g_state.next_retry_ms) < 0)
+        return;
+
+    g_state.next_retry_ms = now + SD_RETRY_INTERVAL_MS;
+    retest();
+}
+
 bool retest()
 {
+    const bool recovering = g_state.mount_failures > 0 || g_state.runtime_failures > 0;
     // Only call SD.end() when our state says it is mounted.
     // This keeps retries explicit and avoids touching unrelated SPI users.
     if (g_state.mounted)
@@ -460,7 +503,11 @@ bool retest()
     g_state.structure_ready = false;
 
     if (!mount_card())
+    {
+        ++g_state.mount_failures;
+        g_state.next_retry_ms = millis() + SD_RETRY_INTERVAL_MS;
         return false;
+    }
 
     if (!card_access_healthy())
     {
@@ -490,6 +537,12 @@ bool retest()
         Status::Ready,
         "R/W PASS + STORAGE READY"
     );
+
+    g_state.last_ok_ms = millis();
+    g_state.last_check_ms = g_state.last_ok_ms;
+    g_state.next_retry_ms = 0;
+    if (recovering)
+        ++g_state.recoveries;
 
     Serial.println(
         "[STORAGE] R/W PASS + STORAGE READY"
@@ -554,6 +607,51 @@ bool append_climate_history(
     return written > 0;
 }
 
+void calendar_event_path(char* out, size_t out_size, int year, int month, int day)
+{
+    snprintf(out, out_size, "/MiniOS/data/calendar/%04d-%02d-%02d.evt", year, month, day);
+}
+
+bool calendar_event_exists(int year, int month, int day)
+{
+    if (!ready() || year < 2024 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31)
+        return false;
+    char path[64];
+    calendar_event_path(path, sizeof(path), year, month, day);
+    return SD.exists(path);
+}
+
+bool toggle_calendar_event(int year, int month, int day)
+{
+    if (!ready())
+        return false;
+    constexpr const char* directory = "/MiniOS/data/calendar";
+    if (!SD.exists(directory) && !SD.mkdir(directory))
+    {
+        ++g_state.write_failures;
+        return false;
+    }
+    char path[64];
+    calendar_event_path(path, sizeof(path), year, month, day);
+    if (SD.exists(path))
+    {
+        const bool removed = SD.remove(path);
+        if (!removed) ++g_state.write_failures;
+        else g_state.last_ok_ms = millis();
+        return removed;
+    }
+    File file = SD.open(path, FILE_WRITE);
+    if (!file)
+    {
+        ++g_state.write_failures;
+        return false;
+    }
+    const size_t written = file.println("AREPO CALENDAR REMINDER");
+    file.close();
+    if (written == 0) ++g_state.write_failures;
+    else g_state.last_ok_ms = millis();
+    return written > 0;
+}
 void close()
 {
     if (g_state.mounted)

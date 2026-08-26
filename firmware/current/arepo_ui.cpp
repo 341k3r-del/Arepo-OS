@@ -17,6 +17,7 @@
 #include "arepo_ir.h"
 #include "arepo_hardware.h"
 #include "arepo_sound.h"
+#include "arepo_system_state.h"
 
 namespace
 {
@@ -220,7 +221,7 @@ bool ir_visual_button_rect(
 void draw_ir_button(int action, bool selected);
 void draw_ir_profile_selector();
 void draw_sky_channel_buffer();
-void draw_ir_status();
+[[maybe_unused]] void draw_ir_status();
 void draw_lg_ac_button(int action, bool selected);
 void draw_lg_ac_status();
 void draw_lg_ac_remote();
@@ -259,7 +260,7 @@ constexpr int ROW_Y[2] =
 };
 
 
-const char* current_title()
+[[maybe_unused]] const char* current_title()
 {
     using Screen =
         arepo::app::Screen;
@@ -1773,32 +1774,34 @@ void draw_environment_calibration_screen()
 }
 const char* sound_button_label(int index)
 {
-    static const char* labels[4] =
-        {"", "TESTE COMANDO", "TESTE ERRO", "TESTE ALARME"};
+    static const char* labels[5] =
+        {"", "", "TESTE COMANDO", "TESTE ERRO", "TESTE ALARME"};
     if (index == 0)
-        return arepo::sound::state().enabled ? "SONS: LIGADOS" : "SONS: DESLIGADOS";
+        return arepo::sound::state().enabled ? "INTERFACE: LIGADA" : "INTERFACE: SILENCIOSA";
+    if (index == 1)
+        return arepo::sound::state().alarm_enabled ? "ALARME: SONORO" : "ALARME: SILENCIOSO";
     return labels[index];
 }
 
 void draw_sound_button(int index, bool selected)
 {
-    draw_button(42, 76 + index * 48, 396, 40, sound_button_label(index), selected);
+    draw_button(42, 58 + index * 43, 396, 35, sound_button_label(index), selected);
 }
 
 void draw_sound_status()
 {
     using namespace arepo::display;
     const bool playing = arepo::sound::state().playing;
-    fill_rect(42, 274, 396, 28, C_BG);
-    draw_text(42, 279,
-        playing ? "REPRODUZINDO..." : "ENC/JOY: SELECIONAR E TESTAR",
+    fill_rect(42, 278, 396, 26, C_BG);
+    draw_text(42, 284,
+        playing ? "REPRODUZINDO..." : "ALARME E INTERFACE SAO INDEPENDENTES",
         playing ? C_GOOD : C_MUTED, C_BG, 1);
 }
 
 void draw_sound_selection()
 {
     const auto& a = arepo::app::state();
-    if (a.previous_sound_action >= 0 && a.previous_sound_action < 4)
+    if (a.previous_sound_action >= 0 && a.previous_sound_action < 5)
         draw_sound_button(a.previous_sound_action, false);
     draw_sound_button(a.sound_action, true);
     draw_sound_status();
@@ -1808,6 +1811,7 @@ void draw_sound_dynamic()
 {
     const auto& a = arepo::app::state();
     draw_sound_button(0, a.sound_action == 0);
+    draw_sound_button(1, a.sound_action == 1);
     draw_sound_status();
 }
 
@@ -1816,11 +1820,10 @@ void draw_sound_screen()
     using namespace arepo::display;
     fill_screen(C_BG);
     draw_header();
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         draw_sound_button(i, arepo::app::state().sound_action == i);
     draw_sound_status();
 }
-
 bool calendar_leap_year(int year)
 {
     return (year % 4 == 0 && year % 100 != 0) ||
@@ -1900,8 +1903,15 @@ void draw_calendar_body()
             a.calendar_month == today_info.tm_mon + 1 &&
             day == today_info.tm_mday;
 
+        const bool selected = day == a.calendar_selected_day;
+        const bool reminder = arepo::storage::calendar_event_exists(a.calendar_year, a.calendar_month, day);
+
         if (today)
             fill_round_rect(x + 9, y - 4, 38, 22, 5, C_SELECT);
+        if (selected)
+            draw_round_rect(x + 7, y - 6, 42, 25, 5, today ? C_TEXT : C_WARN);
+        if (reminder)
+            fill_rect(x + 50, y + 9, 5, 5, C_GOOD);
 
         char number[4];
         snprintf(number, sizeof(number), "%d", day);
@@ -1914,7 +1924,8 @@ void draw_calendar_body()
         );
     }
 
-    draw_text(18, 282, "JOY: MES/ANO   ENC: HOJE", C_MUTED, C_BG, 1);
+    draw_text(18, 266, a.calendar_status, C_GOOD, C_BG, 1);
+    draw_text(18, 287, "JOY: MES/ANO  ENC: DIA/MARCAR  TOQUE: HOJE/MARCAR", C_MUTED, C_BG, 1);
 }
 
 void draw_calendar_screen()
@@ -2160,7 +2171,7 @@ void draw_image_lab()
         );
     }
 
-    char meta[96];
+    char meta[128];
 
     snprintf(
         meta,
@@ -3351,7 +3362,7 @@ void draw_wifi_network_row_content(
     );
 }
 
-void draw_wifi_network_row(
+[[maybe_unused]] void draw_wifi_network_row(
     int index,
     int slot,
     bool selected
@@ -5565,9 +5576,10 @@ void draw_file_share_dynamic()
         snprintf(
             bytes,
             sizeof(bytes),
-            "%llu / %llu bytes",
+            "%llu / %llu bytes | %lu KB/s",
             static_cast<unsigned long long>(f.share_received),
-            static_cast<unsigned long long>(f.share_total)
+            static_cast<unsigned long long>(f.share_total),
+            static_cast<unsigned long>(f.share_bytes_per_second / 1024UL)
         );
     }
     else
@@ -6999,7 +7011,7 @@ void draw_ir_profile_selector()
     }
 }
 
-void draw_ir_status()
+[[maybe_unused]] void draw_ir_status()
 {
     using namespace arepo::display;
 
@@ -7278,8 +7290,8 @@ void draw_sky_channel_buffer()
     const auto& a = arepo::app::state();
     fill_rect(18, 91, 292, 17, C_BG);
     draw_text(18, 96, "CHANNEL", C_MUTED, C_BG, 1);
-    const char* value = a.sky_channel_len > 0 ? a.sky_channel_buffer : "---";
-    draw_text(82, 94, value, a.sky_channel_len > 0 ? C_GOOD : C_MUTED, C_BG, 2);
+    const char* value = a.sky_channel_sending ? "ENVIANDO..." : (a.sky_channel_len > 0 ? a.sky_channel_buffer : "---");
+    draw_text(82, 94, value, (a.sky_channel_len > 0 || a.sky_channel_sending) ? C_GOOD : C_MUTED, C_BG, a.sky_channel_sending ? 1 : 2);
     if (a.sky_channel_len > 0)
         draw_text(142, 96, "OK SEND / BACK DEL", C_MUTED, C_BG, 1);
 }
@@ -7430,129 +7442,34 @@ String bytes_text(
 void draw_system_info()
 {
     using namespace arepo::display;
-
     fill_screen(C_BG);
     draw_header();
 
-    const auto& storage =
-        arepo::storage::state();
+    const auto& storage = arepo::storage::state();
+    const auto& hardware = arepo::hardware::state();
+    const auto& phone = arepo::phone::state();
+    const auto& memory = arepo::system_state().memory;
 
-    auto field =
-        [](
-            int y,
-            const char* label,
-            const String& value,
-            uint16_t color
-        )
-        {
-            draw_text(
-                34,
-                y,
-                label,
-                C_MUTED,
-                C_BG,
-                1
-            );
-
-            draw_text(
-                190,
-                y,
-                value.c_str(),
-                color,
-                C_BG,
-                1
-            );
-        };
-
-    field(
-        68,
-        "FIRMWARE",
-        "AREPO OS / MODULAR",
-        C_TEXT
-    );
-
-    field(
-        94,
-        "BLE",
-        "PHONE LINK + HID MOUSE",
-        arepo::phone::state()
-            .link_connected
-        ? C_GOOD
-        : C_MUTED
-    );
-
-    field(
-        120,
-        "FLASH",
-        bytes_text(
-            ESP.getFlashChipSize()
-        ),
-        C_TEXT
-    );
-
-    field(
-        146,
-        "APP FLASH",
-        bytes_text(
-            ESP.getSketchSize()
-        ) +
-        " USED",
-        C_TEXT
-    );
-
-    field(
-        172,
-        "PSRAM",
-        bytes_text(
-            ESP.getPsramSize()
-        ) +
-        " / " +
-        bytes_text(
-            ESP.getFreePsram()
-        ) +
-        " FREE",
-        ESP.getPsramSize() > 0
-        ? C_GOOD
-        : C_WARN
-    );
-
-    uint64_t sd_free = 0;
-
-    if (
-        storage.total_bytes >=
-        storage.used_bytes
-    )
+    auto field = [](int y, const char* label, const String& value, uint16_t color)
     {
-        sd_free =
-            storage.total_bytes -
-            storage.used_bytes;
-    }
+        draw_text(24, y, label, C_MUTED, C_BG, 1);
+        fill_rect(143, y - 1, 313, 13, C_BG);
+        draw_text(143, y, value.c_str(), color, C_BG, 1);
+    };
 
-    field(
-        198,
-        "SD CARD",
-        storage.mounted
-        ? (
-            String("MOUNTED / ") +
-            bytes_text(sd_free) +
-            " FREE"
-        )
-        : "NOT MOUNTED",
-        storage.mounted
-        ? C_GOOD
-        : C_WARN
-    );
-
-    field(
-        224,
-        "FREE RAM",
-        bytes_text(
-            ESP.getFreeHeap()
-        ),
-        C_TEXT
-    );
+    field(55, "VERSAO", "R5.15 ESTABILIZACAO", C_TEXT);
+    field(76, "RTC", hardware.rtc_status + "  E" + String(hardware.rtc_read_errors) + " R" + String(hardware.recoveries), hardware.rtc_present && hardware.rtc_valid ? C_GOOD : C_WARN);
+    field(97, "BMP280", hardware.bmp_status + "  E" + String(hardware.bmp_read_errors) + " I2C" + String(hardware.i2c_errors), hardware.bmp_present && hardware.bmp_valid ? C_GOOD : C_WARN);
+    field(118, "SD", String(arepo::storage::status_text()) + "  F" + String(storage.mount_failures + storage.runtime_failures) + " R" + String(storage.recoveries), arepo::storage::ready() ? C_GOOD : C_WARN);
+    field(139, "SD ESCRITA", String("ERROS ") + String(storage.write_failures), storage.write_failures == 0 ? C_GOOD : C_WARN);
+    field(160, "PHONE LINK", String(phone.link_connected ? "CONECTADO" : "DESCONECTADO") + " RX" + String(phone.rx_count), phone.link_connected ? C_GOOD : C_MUTED);
+    field(181, "FILA BLE", String("DROP ") + String(phone.rx_dropped) + "  TRUNC " + String(phone.rx_truncated), (phone.rx_dropped == 0 && phone.rx_truncated == 0) ? C_GOOD : C_WARN);
+    field(202, "ENTRADAS", String("PEND ") + String(arepo::events::pending_count()) + "  DROP " + String(arepo::events::dropped_count()), arepo::events::dropped_count() == 0 ? C_GOOD : C_WARN);
+    field(223, "HEAP LIVRE/MIN", bytes_text(memory.internal_free_bytes) + " / " + bytes_text(memory.internal_min_free_bytes), C_TEXT);
+    field(244, "PSRAM LIVRE/MIN", bytes_text(memory.psram_free_bytes) + " / " + bytes_text(memory.psram_min_free_bytes), memory.psram_total_bytes > 0 ? C_GOOD : C_WARN);
+    field(265, "UPTIME", String(millis() / 60000UL) + " MIN", C_TEXT);
+    draw_text(158, 292, "PRESSIONE PARA VOLTAR", C_MUTED, C_BG, 1);
 }
-
 void draw_hid_sensitivity()
 {
     using namespace arepo::display;
@@ -7752,95 +7669,52 @@ void update()
     // It owns only y=0..51 and never requests an application redraw.
     if (!s.full_redraw)
     {
-        static String last_signature = "";
+        static char last_signature[192] = {0};
         static uint32_t last_check_ms = 0;
 
-        if (
-            millis() -
-            last_check_ms >=
-            500UL
-        )
+        if (millis() - last_check_ms >= 500UL)
         {
-            last_check_ms =
-                millis();
-
+            last_check_ms = millis();
             char t[10];
             char d[16];
+            char signature[192];
+            system_time_text(t, sizeof(t), d, sizeof(d));
 
-            system_time_text(
+            const auto& p = arepo::phone::state();
+            const auto& w = arepo::wifi_service::state();
+            const bool playing = p.playback_state.equalsIgnoreCase("PLAYING");
+            const bool charging =
+                p.charging_state.equalsIgnoreCase("CHARGING") ||
+                p.charging_state.equalsIgnoreCase("TRUE") ||
+                p.charging_state == "1";
+
+            snprintf(
+                signature,
+                sizeof(signature),
+                "%s|%s|%d|%d|%d|%d|%d|%d|%d|%d|%d|%d|%lu",
                 t,
-                sizeof(t),
                 d,
-                sizeof(d)
+                w.connected ? 1 : 0,
+                p.link_connected ? 1 : 0,
+                p.app_active ? 1 : 0,
+                p.battery,
+                charging ? 1 : 0,
+                arepo::storage::ready() ? 1 : 0,
+                playing ? 1 : 0,
+                arepo::phone::unread_count(),
+                arepo::clock_app::state().alarm_enabled ? 1 : 0,
+                arepo::hid::state().enabled ? 1 : 0,
+                static_cast<unsigned long>(arepo::images::state().status_loaded_count)
             );
 
-            const auto& p =
-                arepo::phone::state();
-
-            const auto& w =
-                arepo::wifi_service::state();
-
-            String playback =
-                p.playback_state;
-
-            playback.toUpperCase();
-
-            String charging =
-                p.charging_state;
-
-            charging.toUpperCase();
-
-            String signature =
-                String(t) + "|" +
-                String(d) + "|" +
-                String(w.connected ? 1 : 0) + "|" +
-                String(p.link_connected ? 1 : 0) + "|" +
-                String(p.app_active ? 1 : 0) + "|" +
-                String(p.battery) + "|" +
-                charging + "|" +
-                String(
-                    arepo::storage::ready()
-                    ? 1
-                    : 0
-                ) + "|" +
-                String(
-                    playback == "PLAYING"
-                    ? 1
-                    : 0
-                ) + "|" +
-                String(
-                    arepo::phone::unread_count()
-                ) + "|" +
-                String(
-                    arepo::clock_app::state()
-                        .alarm_enabled
-                    ? 1
-                    : 0
-                ) + "|" +
-                String(
-                    arepo::hid::state()
-                        .enabled
-                    ? 1
-                    : 0
-                ) + "|" +
-                String(
-                    arepo::images::state()
-                        .status_loaded_count
-                );
-
-            if (
-                signature !=
-                last_signature
-            )
+            if (strcmp(signature, last_signature) != 0)
             {
-                last_signature =
-                    signature;
-
+                strncpy(last_signature, signature, sizeof(last_signature) - 1);
+                last_signature[sizeof(last_signature) - 1] = '\0';
                 draw_home_status_bar();
             }
         }
     }
-
     if (s.full_redraw)
     {
         switch (s.screen)

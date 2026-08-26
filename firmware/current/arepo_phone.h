@@ -50,6 +50,8 @@ struct State
     String last_response = "";
 
     uint32_t rx_count = 0;
+    uint32_t rx_dropped = 0;
+    uint32_t rx_truncated = 0;
     uint32_t tx_count = 0;
     uint32_t last_rx_ms = 0;
 

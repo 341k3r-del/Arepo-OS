@@ -31,11 +31,21 @@ struct State
     uint64_t used_bytes = 0;
 
     uint32_t mount_attempts = 0;
+    uint32_t mount_failures = 0;
+    uint32_t runtime_failures = 0;
+    uint32_t recoveries = 0;
+    uint32_t write_failures = 0;
+    uint32_t last_ok_ms = 0;
+    uint32_t last_check_ms = 0;
+    uint32_t next_retry_ms = 0;
 
     char last_result[40] = "NOT CHECKED";
 };
 
 void begin();
+
+// Periodic health check and automatic remount. Pass false during file uploads.
+void update(bool bus_idle = true);
 
 // Safe explicit retry after card insertion/removal.
 bool retest();
@@ -52,6 +62,10 @@ bool append_climate_history(
     const char* date_key,
     const char* csv_line
 );
+
+// Lightweight all-day reminders stored as one tiny file per date.
+bool calendar_event_exists(int year, int month, int day);
+bool toggle_calendar_event(int year, int month, int day);
 
 const char* status_text();
 const char* card_type_text();

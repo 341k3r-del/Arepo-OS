@@ -20,6 +20,8 @@ constexpr uint32_t SENSOR_INTERVAL_MS = 1000UL;
 constexpr uint32_t RTC_REFRESH_INTERVAL_MS = 60000UL;
 constexpr uint32_t RTC_NTP_REWRITE_INTERVAL_MS = 21600000UL;
 constexpr uint32_t CALIBRATION_SAVE_DELAY_MS = 1500UL;
+constexpr uint32_t HARDWARE_RECOVERY_INTERVAL_MS = 10000UL;
+constexpr uint8_t HARDWARE_FAILURE_LIMIT = 3;
 constexpr uint32_t CLIMATE_SAMPLE_INTERVAL_MS = 10000UL;
 constexpr uint32_t CLIMATE_WINDOW_MS = 300000UL;
 constexpr uint32_t CLIMATE_LOG_INTERVAL_MS = 300000UL;
@@ -35,6 +37,9 @@ bool previous_ntp_synchronized = false;
 bool calibration_dirty = false;
 uint32_t last_calibration_change_ms = 0;
 uint32_t last_rtc_refresh_ms = 0;
+uint32_t last_hardware_recovery_ms = 0;
+uint8_t consecutive_bmp_failures = 0;
+uint8_t consecutive_rtc_failures = 0;
 
 struct ClimateSample
 {
@@ -732,6 +737,8 @@ bool read_bmp_measurement()
     g_state.bmp_valid = true;
     g_state.bmp_status = "READY";
     g_state.last_sensor_read_ms = millis();
+    g_state.last_bmp_ok_ms = g_state.last_sensor_read_ms;
+    consecutive_bmp_failures = 0;
 
     update_altitude_history(
         g_state.last_sensor_read_ms,
@@ -760,6 +767,10 @@ bool read_bmp_measurement()
 }
 void begin_bmp()
 {
+    g_state.bmp_present = false;
+    g_state.bmp_valid = false;
+    g_state.bmp_address = 0;
+    g_state.bmp_chip_id = 0;
     if (device_present(BMP_ADDRESS_A))
         g_state.bmp_address = BMP_ADDRESS_A;
     else if (device_present(BMP_ADDRESS_B))
@@ -937,12 +948,63 @@ void update(bool ntp_synchronized)
     {
         if (!read_bmp_measurement())
         {
+            ++g_state.bmp_read_errors;
+            ++g_state.i2c_errors;
+            if (consecutive_bmp_failures < 255)
+                ++consecutive_bmp_failures;
             if (g_state.bmp_valid)
                 ++g_state.generation;
-
             g_state.bmp_valid = false;
             g_state.bmp_status = "READ ERROR";
             g_state.last_sensor_read_ms = now_ms;
+            if (consecutive_bmp_failures >= HARDWARE_FAILURE_LIMIT)
+            {
+                g_state.bmp_present = false;
+                g_state.bmp_status = "RECOVERING";
+                ++g_state.generation;
+            }
+        }
+    }
+
+    if (
+        now_ms - last_hardware_recovery_ms >= HARDWARE_RECOVERY_INTERVAL_MS &&
+        (!g_state.i2c_ready || !g_state.rtc_present || !g_state.bmp_present)
+    )
+    {
+        last_hardware_recovery_ms = now_ms;
+        if (!g_state.i2c_ready)
+        {
+            g_state.i2c_ready = Wire.begin(arepo::board::I2C_SDA, arepo::board::I2C_SCL, 100000UL);
+            Wire.setTimeOut(50);
+            if (!g_state.i2c_ready)
+                ++g_state.i2c_errors;
+        }
+        if (g_state.i2c_ready && !g_state.rtc_present)
+        {
+            if (device_present(DS3231_ADDRESS))
+            {
+                g_state.rtc_present = true;
+                consecutive_rtc_failures = 0;
+                load_system_clock_from_rtc();
+                ++g_state.recoveries;
+                ++g_state.generation;
+                Serial.println("[HW] DS3231 recovered automatically.");
+            }
+            else
+                ++g_state.i2c_errors;
+        }
+        if (g_state.i2c_ready && !g_state.bmp_present)
+        {
+            begin_bmp();
+            if (g_state.bmp_present && g_state.bmp_valid)
+            {
+                consecutive_bmp_failures = 0;
+                ++g_state.recoveries;
+                ++g_state.generation;
+                Serial.println("[HW] BMP280 recovered automatically.");
+            }
+            else
+                ++g_state.i2c_errors;
         }
     }
 
@@ -1088,13 +1150,29 @@ bool read_rtc_now()
     g_state.rtc_lost_power = oscillator_stopped;
 
     if (!ok)
+    {
+        ++g_state.rtc_read_errors;
+        ++g_state.i2c_errors;
+        if (consecutive_rtc_failures < 255)
+            ++consecutive_rtc_failures;
         g_state.rtc_status = "READ ERROR";
-    else if (oscillator_stopped)
-        g_state.rtc_status = "POWER LOST";
-    else if (g_state.rtc_checked_by_ntp)
-        g_state.rtc_status = "CHECKED BY NTP";
+        if (consecutive_rtc_failures >= HARDWARE_FAILURE_LIMIT)
+        {
+            g_state.rtc_present = false;
+            g_state.rtc_status = "RECOVERING";
+        }
+    }
     else
-        g_state.rtc_status = "READY";
+    {
+        consecutive_rtc_failures = 0;
+        g_state.last_rtc_ok_ms = millis();
+        if (oscillator_stopped)
+            g_state.rtc_status = "POWER LOST";
+        else if (g_state.rtc_checked_by_ntp)
+            g_state.rtc_status = "CHECKED BY NTP";
+        else
+            g_state.rtc_status = "READY";
+    }
 
     return valid;
 }

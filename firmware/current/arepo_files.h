@@ -56,6 +56,9 @@ struct State
     uint64_t share_received = 0;
     uint64_t share_total = 0;
     uint8_t share_percent = 0;
+    uint32_t share_started_ms = 0;
+    uint32_t share_bytes_per_second = 0;
+    uint32_t share_failures = 0;
     String share_file = "";
     String share_saved_path = "";
     String share_pin = "";

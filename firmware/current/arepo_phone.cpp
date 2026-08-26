@@ -4,7 +4,6 @@
 #include <BLEDevice.h>
 #include <BLEServer.h>
 #include <BLEUtils.h>
-#include <BLE2902.h>
 #include <BLESecurity.h>
 #include <sys/time.h>
 #include <time.h>
@@ -128,6 +127,9 @@ void enqueue_rx(
 
     if (next != rx_tail)
     {
+        if (value.length() >= RX_PACKET_MAX)
+            ++g_state.rx_truncated;
+
         const size_t n =
             min(
                 static_cast<size_t>(
@@ -147,6 +149,10 @@ void enqueue_rx(
         rx_queue[rx_head][n] = '\0';
 
         rx_head = next;
+    }
+    else
+    {
+        ++g_state.rx_dropped;
     }
 
     portEXIT_CRITICAL(&rx_mux);
@@ -875,11 +881,7 @@ void begin()
             BLECharacteristic::PROPERTY_NOTIFY
         );
 
-    tx_characteristic->addDescriptor(
-        new BLE2902()
-    );
-
-    rx_characteristic =
+rx_characteristic =
         service->createCharacteristic(
             PHONE_RX_UUID,
             BLECharacteristic::PROPERTY_WRITE

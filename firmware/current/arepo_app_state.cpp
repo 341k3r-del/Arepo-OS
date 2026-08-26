@@ -22,6 +22,17 @@ namespace
 arepo::app::State g_state;
 constexpr char IR_RENAME_CHARS[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
 
+struct SkyChannelTransmission
+{
+    bool active = false;
+    char digits[5] = {0};
+    uint8_t count = 0;
+    uint8_t index = 0;
+    uint32_t next_step_ms = 0;
+};
+
+SkyChannelTransmission g_sky_tx;
+
 constexpr const char* HOME_NAMES[
     arepo::app::HOME_ITEM_COUNT
 ] =
@@ -325,6 +336,7 @@ void open_home_item(
             localtime_r(&now, &info);
             g_state.calendar_year = info.tm_year + 1900;
             g_state.calendar_month = info.tm_mon + 1;
+            g_state.calendar_selected_day = info.tm_mday;
         }
 
         g_state.screen = arepo::app::Screen::Calendar;
@@ -2406,34 +2418,30 @@ void handle_global_back()
     }
 }
 
-constexpr int SOUND_ACTION_COUNT = 4;
+constexpr int SOUND_ACTION_COUNT = 5;
 
 void activate_sound_action()
 {
     switch (g_state.sound_action)
     {
         case 0:
-            arepo::sound::set_enabled(
-                !arepo::sound::state().enabled
-            );
+            arepo::sound::set_enabled(!arepo::sound::state().enabled);
             break;
-
         case 1:
+            arepo::sound::set_alarm_enabled(!arepo::sound::state().alarm_enabled);
+            break;
+        case 2:
             arepo::sound::confirm();
             break;
-
-        case 2:
+        case 3:
             arepo::sound::error();
             break;
-
-        case 3:
+        case 4:
             arepo::sound::test_alarm();
             break;
-
         default:
             return;
     }
-
     g_state.content_dirty = true;
 }
 
@@ -2477,11 +2485,11 @@ void handle_sound_event(const arepo::events::Event& event)
 
     if (
         event.type == Type::TouchPress &&
-        event.y >= 76 &&
-        event.y < 268
+        event.y >= 58 &&
+        event.y < 273
     )
     {
-        const int selected = (event.y - 76) / 48;
+        const int selected = (event.y - 58) / 43;
 
         if (selected >= 0 && selected < SOUND_ACTION_COUNT)
         {
@@ -2491,6 +2499,61 @@ void handle_sound_event(const arepo::events::Event& event)
             activate_sound_action();
         }
     }
+}
+
+bool app_calendar_leap_year(int year)
+{
+    return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+}
+
+int app_calendar_days_in_month(int year, int month)
+{
+    static const uint8_t days[12] = {31,28,31,30,31,30,31,31,30,31,30,31};
+    return month == 2 && app_calendar_leap_year(year) ? 29 : days[month - 1];
+}
+
+int app_calendar_first_weekday(int year, int month)
+{
+    if (month < 3) { month += 12; --year; }
+    const int k = year % 100;
+    const int j = year / 100;
+    const int h = (1 + (13 * (month + 1)) / 5 + k + k / 4 + j / 4 + 5 * j) % 7;
+    return (h + 6) % 7;
+}
+
+void set_calendar_status(const char* text)
+{
+    strncpy(g_state.calendar_status, text, sizeof(g_state.calendar_status) - 1);
+    g_state.calendar_status[sizeof(g_state.calendar_status) - 1] = '\0';
+}
+
+void move_calendar_selected_day(int delta)
+{
+    const int days = app_calendar_days_in_month(g_state.calendar_year, g_state.calendar_month);
+    g_state.calendar_selected_day = constrain(g_state.calendar_selected_day + delta, 1, days);
+    set_calendar_status("ENC: MARCAR LEMBRETE");
+    g_state.content_dirty = true;
+}
+
+void toggle_selected_calendar_event()
+{
+    if (!arepo::storage::ready())
+    {
+        set_calendar_status("SD INDISPONIVEL");
+        arepo::sound::error();
+    }
+    else if (arepo::storage::toggle_calendar_event(g_state.calendar_year, g_state.calendar_month, g_state.calendar_selected_day))
+    {
+        const bool saved = arepo::storage::calendar_event_exists(g_state.calendar_year, g_state.calendar_month, g_state.calendar_selected_day);
+        set_calendar_status(saved ? "LEMBRETE SALVO NO SD" : "LEMBRETE REMOVIDO");
+        arepo::sound::confirm();
+    }
+    else
+    {
+        set_calendar_status("FALHA AO GRAVAR SD");
+        arepo::sound::error();
+    }
+    g_state.content_dirty = true;
 }
 
 void move_calendar_month(int delta)
@@ -2515,6 +2578,8 @@ void move_calendar_month(int delta)
         2099
     );
     g_state.calendar_month = month_zero + 1;
+    g_state.calendar_selected_day = min(g_state.calendar_selected_day, app_calendar_days_in_month(g_state.calendar_year, g_state.calendar_month));
+    set_calendar_status("JOY: MES/ANO");
     g_state.content_dirty = true;
 }
 
@@ -2532,6 +2597,7 @@ void reset_calendar_to_today()
     localtime_r(&now, &info);
     g_state.calendar_year = info.tm_year + 1900;
     g_state.calendar_month = info.tm_mon + 1;
+            g_state.calendar_selected_day = info.tm_mday;
     g_state.content_dirty = true;
 }
 
@@ -2799,51 +2865,40 @@ void handle_environment_calibration_event(const arepo::events::Event& event)
 void handle_calendar_event(const arepo::events::Event& event)
 {
     using arepo::events::Type;
-
-    if (
-        event.type == Type::EncoderPrevious ||
-        event.type == Type::JoystickLeft
-    )
-    {
-        move_calendar_month(-1);
-    }
-    else if (
-        event.type == Type::EncoderNext ||
-        event.type == Type::JoystickRight
-    )
-    {
-        move_calendar_month(+1);
-    }
-    else if (event.type == Type::JoystickUp)
-    {
-        move_calendar_month(-12);
-    }
-    else if (event.type == Type::JoystickDown)
-    {
-        move_calendar_month(+12);
-    }
-    else if (
-        event.type == Type::EncoderPress ||
-        event.type == Type::JoystickPress
-    )
-    {
-        reset_calendar_to_today();
-    }
+    if (event.type == Type::EncoderPrevious) move_calendar_selected_day(-1);
+    else if (event.type == Type::EncoderNext) move_calendar_selected_day(+1);
+    else if (event.type == Type::EncoderPress) toggle_selected_calendar_event();
+    else if (event.type == Type::JoystickLeft) move_calendar_month(-1);
+    else if (event.type == Type::JoystickRight) move_calendar_month(+1);
+    else if (event.type == Type::JoystickUp) move_calendar_month(-12);
+    else if (event.type == Type::JoystickDown) move_calendar_month(+12);
+    else if (event.type == Type::JoystickPress) reset_calendar_to_today();
     else if (event.type == Type::TouchPress)
     {
-        if (event.y >= 42 && event.y <= 78 && event.x < 120)
-            move_calendar_month(-1);
-        else if (event.y >= 42 && event.y <= 78 && event.x > 360)
-            move_calendar_month(+1);
+        if (event.y >= 52 && event.y <= 82 && event.x < 120) move_calendar_month(-1);
+        else if (event.y >= 52 && event.y <= 82 && event.x > 360) move_calendar_month(+1);
+        else if (event.y >= 105 && event.y < 265 && event.x >= 18 && event.x < 459)
+        {
+            const int col = (event.x - 18) / 63;
+            const int row = (event.y - 105) / 25;
+            const int day = row * 7 + col - app_calendar_first_weekday(g_state.calendar_year, g_state.calendar_month) + 1;
+            if (day >= 1 && day <= app_calendar_days_in_month(g_state.calendar_year, g_state.calendar_month))
+            {
+                g_state.calendar_selected_day = day;
+                set_calendar_status("TOQUE INFERIOR: MARCAR");
+                g_state.content_dirty = true;
+            }
+        }
         else if (event.y >= 276)
-            reset_calendar_to_today();
+        {
+            if (event.x < 240) reset_calendar_to_today();
+            else toggle_selected_calendar_event();
+        }
     }
 }
-
-
 constexpr int SYSTEM_ITEM_COUNT = 6;
 
-const char* system_item_name(
+[[maybe_unused]] const char* system_item_name(
     int index
 )
 {
@@ -3834,115 +3889,98 @@ bool sky_send_action_by_label(const char* wanted)
     return false;
 }
 
-void sky_channel_send()
+void sky_channel_finish(bool success)
 {
-    if (g_state.sky_channel_len == 0)
-        return;
+    g_sky_tx.active = false;
+    g_state.sky_channel_sending = false;
 
-    // Work on an immutable local copy for the whole transmission.
-    char digits[5] = {0};
-    const uint8_t count =
-        min(
-            static_cast<uint8_t>(4),
-            g_state.sky_channel_len
-        );
-
-    memcpy(
-        digits,
-        g_state.sky_channel_buffer,
-        count
-    );
-
-    digits[count] = '\0';
-
-    Serial.printf(
-        "[SKY-CHAN] BEGIN channel=%s digits=%u t=%lu\n",
-        digits,
-        static_cast<unsigned>(count),
-        static_cast<unsigned long>(millis())
-    );
-
-    // Give the decoder a clean idle interval before the first digit.
-    // The original RC64 raw profile declares ~30 ms frame gap; here we
-    // use a much larger guard for reliable real-world receiver handling.
-    delay(260);
-
-    bool all_ok = true;
-
-    for (
-        uint8_t i = 0;
-        i < count;
-        ++i
-    )
+    if (success)
     {
-        char label[2] =
-        {
-            digits[i],
-            '\0'
-        };
-
-        const uint32_t before =
-            millis();
-
-        const bool ok =
-            sky_send_action_by_label(
-                label
-            );
-
-        const uint32_t after =
-            millis();
-
-        Serial.printf(
-            "[SKY-CHAN] DIGIT %u/%u='%c' ok=%d start=%lu end=%lu dur=%lu\n",
-            static_cast<unsigned>(i + 1),
-            static_cast<unsigned>(count),
-            digits[i],
-            ok ? 1 : 0,
-            static_cast<unsigned long>(before),
-            static_cast<unsigned long>(after),
-            static_cast<unsigned long>(after - before)
-        );
-
-        if (!ok)
-        {
-            all_ok = false;
-            break;
-        }
-
-        // Conservative human-like spacing. sendRaw() itself is blocking,
-        // so this delay starts after the raw frame has finished.
-        if (i + 1 < count)
-            delay(320);
-    }
-
-    if (all_ok)
-    {
-        delay(220);
-
         Serial.printf(
             "[SKY-CHAN] COMPLETE channel=%s t=%lu\n",
-            digits,
+            g_sky_tx.digits,
             static_cast<unsigned long>(millis())
         );
-
         sky_channel_clear();
     }
     else
     {
-        // Keep the complete buffer visible so the user can simply press
-        // OK again. Never silently discard a partially failed sequence.
         Serial.printf(
             "[SKY-CHAN] ABORT channel=%s buffer-kept t=%lu\n",
-            digits,
+            g_sky_tx.digits,
             static_cast<unsigned long>(millis())
         );
-
         sky_channel_mark_dirty();
     }
 }
 
+void sky_channel_send()
+{
+    if (g_state.sky_channel_len == 0 || g_sky_tx.active)
+        return;
+
+    g_sky_tx = SkyChannelTransmission{};
+    g_sky_tx.count = min(static_cast<uint8_t>(4), g_state.sky_channel_len);
+    memcpy(g_sky_tx.digits, g_state.sky_channel_buffer, g_sky_tx.count);
+    g_sky_tx.digits[g_sky_tx.count] = '\0';
+    g_sky_tx.active = true;
+    g_sky_tx.next_step_ms = millis() + 260;
+    g_state.sky_channel_sending = true;
+    sky_channel_mark_dirty();
+
+    Serial.printf(
+        "[SKY-CHAN] QUEUED channel=%s digits=%u t=%lu\n",
+        g_sky_tx.digits,
+        static_cast<unsigned>(g_sky_tx.count),
+        static_cast<unsigned long>(millis())
+    );
+}
+
+void update_sky_channel_transmission()
+{
+    if (!g_sky_tx.active)
+        return;
+
+    const uint32_t now = millis();
+    if (static_cast<int32_t>(now - g_sky_tx.next_step_ms) < 0)
+        return;
+
+    if (g_sky_tx.index >= g_sky_tx.count)
+    {
+        sky_channel_finish(true);
+        return;
+    }
+
+    char label[2] = {g_sky_tx.digits[g_sky_tx.index], '\0'};
+    const uint32_t before = millis();
+    const bool ok = sky_send_action_by_label(label);
+    const uint32_t after = millis();
+
+    Serial.printf(
+        "[SKY-CHAN] DIGIT %u/%u='%c' ok=%d start=%lu end=%lu dur=%lu\n",
+        static_cast<unsigned>(g_sky_tx.index + 1),
+        static_cast<unsigned>(g_sky_tx.count),
+        label[0],
+        ok ? 1 : 0,
+        static_cast<unsigned long>(before),
+        static_cast<unsigned long>(after),
+        static_cast<unsigned long>(after - before)
+    );
+
+    if (!ok)
+    {
+        sky_channel_finish(false);
+        return;
+    }
+
+    ++g_sky_tx.index;
+    g_sky_tx.next_step_ms = after + (g_sky_tx.index < g_sky_tx.count ? 320 : 220);
+    sky_channel_mark_dirty();
+}
 bool handle_sky_channel_input()
 {
+    if (g_sky_tx.active)
+        return true;
     char digit = '\0';
     if (sky_is_digit_action(g_state.ir_action, digit))
     {
@@ -4482,6 +4520,7 @@ void begin()
 
 void update_runtime()
 {
+    update_sky_channel_transmission();
     // Touch sensitivity is relaxed ONLY while Files is the active screen.
     // Every other screen remains on the validated global profile.
     arepo::input::set_files_touch_profile(

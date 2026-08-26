@@ -48,6 +48,12 @@ struct State
     uint32_t generation = 0;
     uint32_t last_sensor_read_ms = 0;
     uint32_t last_rtc_write_ms = 0;
+    uint32_t i2c_errors = 0;
+    uint32_t bmp_read_errors = 0;
+    uint32_t rtc_read_errors = 0;
+    uint32_t recoveries = 0;
+    uint32_t last_bmp_ok_ms = 0;
+    uint32_t last_rtc_ok_ms = 0;
 
     String clock_source = "WAIT";
     String rtc_status = "NOT CHECKED";

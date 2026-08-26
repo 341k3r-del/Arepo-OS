@@ -109,7 +109,7 @@ void write_command(uint8_t cmd)
     arepo::spi_bus::instance().transfer(cmd);
 }
 
-void write_data8(uint8_t value)
+[[maybe_unused]] void write_data8(uint8_t value)
 {
     dc_data();
     arepo::spi_bus::instance().transfer(value);

@@ -2,7 +2,7 @@
 
 ## Versão recomendada
 
-Abra `firmware/current/ArepoOS_R5_14_CALIBRACAO_ZERO.ino` na Arduino IDE. Mantenha os demais `.cpp` e `.h` na mesma pasta.
+Abra `firmware/current/ArepoOS_R5_15_ESTABILIZACAO.ino` na Arduino IDE. Mantenha os demais `.cpp` e `.h` na mesma pasta.
 
 ## Configuração validada
 

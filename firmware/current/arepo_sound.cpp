@@ -72,7 +72,15 @@ void select_pattern(
     size_t count
 )
 {
-    if (!g_state.initialized || !g_state.enabled)
+    if (!g_state.initialized)
+        return;
+
+    const bool allowed =
+        pattern == arepo::sound::Pattern::Alarm
+            ? g_state.alarm_enabled
+            : g_state.enabled;
+
+    if (!allowed)
         return;
 
     if (
@@ -121,6 +129,7 @@ void persist_enabled()
 {
     prefs.begin("arepo_sound", false);
     prefs.putBool("enabled", g_state.enabled);
+    prefs.putBool("alarm", g_state.alarm_enabled);
     prefs.end();
 }
 
@@ -135,6 +144,7 @@ void begin()
 
     prefs.begin("arepo_sound", true);
     g_state.enabled = prefs.getBool("enabled", true);
+    g_state.alarm_enabled = prefs.getBool("alarm", true);
     prefs.end();
 
     g_state.initialized = ledcAttach(
@@ -155,7 +165,7 @@ void begin()
 
 void update()
 {
-    if (!g_state.initialized || !g_state.enabled)
+    if (!g_state.initialized)
         return;
 
     if (g_state.alarm_active && g_state.pattern != Pattern::Alarm)
@@ -227,7 +237,21 @@ void set_enabled(bool enabled)
     g_state.enabled = enabled;
     persist_enabled();
 
-    if (!enabled)
+    if (!enabled && g_state.pattern != Pattern::Alarm)
+        stop();
+
+    ++g_state.generation;
+}
+
+void set_alarm_enabled(bool enabled)
+{
+    if (g_state.alarm_enabled == enabled)
+        return;
+
+    g_state.alarm_enabled = enabled;
+    persist_enabled();
+
+    if (!enabled && g_state.pattern == Pattern::Alarm)
         stop();
 
     ++g_state.generation;

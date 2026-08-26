@@ -100,7 +100,7 @@ void setup()
 
     arepo::sound::startup();
 
-    Serial.println("[AREPO] R5.14 CALIBRACAO ZERO READY");
+    Serial.println("[AREPO] R5.15 ESTABILIZACAO READY");
 }
 
 void loop()
@@ -112,6 +112,7 @@ void loop()
     );
 
     // Service layer. None of these functions draws directly to TFT.
+    arepo::storage::update(!arepo::files::state().share_uploading);
     arepo::images::update();
     arepo::wifi_service::update();
     arepo::hardware::update(

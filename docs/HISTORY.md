@@ -12,7 +12,8 @@ O repositório mantém versões intermediárias para permitir auditoria, compara
 - R5.8–R5.11: receptor, captura/repetição, aprendizado e perfil IR personalizado;
 - R5.12: RTC, BMP280, piezo, calendário e segunda Home;
 - R5.13: renderização sem cintilação e altitude;
-- R5.14: calibração de zero separada e atualização localizada final.
+- R5.14: calibração de zero separada e atualização localizada final;
+- R5.15: estabilização de filas BLE/IR, SKY cooperativo, recuperação automática de SD/RTC/BMP280, diagnósticos, sons separados, taxa de upload, testes e lembretes do calendário.
 
 ## Android
 

@@ -479,6 +479,8 @@ void configure_share()
                     g.share_upload_ok;
 
                 g.share_received = 0;
+                g.share_started_ms = millis();
+                g.share_bytes_per_second = 0;
                 g.share_total = 0;
                 g.share_percent = 0;
                 share_last_drawn_percent = 255;
@@ -636,6 +638,10 @@ void configure_share()
                         g.share_received +=
                             written;
 
+                        const uint32_t elapsed_ms = millis() - g.share_started_ms;
+                        if (elapsed_ms > 0)
+                            g.share_bytes_per_second = static_cast<uint32_t>(g.share_received * 1000ULL / elapsed_ms);
+
                         if (g.share_total > 0)
                         {
                             uint64_t calculated =
@@ -673,6 +679,7 @@ void configure_share()
                 }
 
                 changed();
+                yield();
             }
             else if (
                 upload.status ==
@@ -766,6 +773,7 @@ void configure_share()
 
                 g.share_uploading = false;
                 g.share_upload_ok = false;
+                ++g.share_failures;
                 g.share_status = "ABORTED";
                 g.share_percent = 0;
                 g.share_total = 0;

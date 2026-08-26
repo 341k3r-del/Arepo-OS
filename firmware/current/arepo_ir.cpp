@@ -66,7 +66,7 @@ void refresh_learned_cache()
     if (!arepo::storage::ready())
         return;
 
-    char path[24];
+    char path[40];
     for (int profile = 0; profile < 6; ++profile)
     {
         for (int action = 0; action < 32; ++action)
@@ -83,7 +83,7 @@ void load_custom_labels()
     {
         snprintf(g_custom_labels[i], sizeof(g_custom_labels[i]), "BOTAO %d", i + 1);
         if (!arepo::storage::ready()) continue;
-        char path[24];
+        char path[40];
         custom_name_path(path, sizeof(path), i);
         File file = SD.open(path, FILE_READ);
         if (!file) continue;
@@ -92,7 +92,7 @@ void load_custom_labels()
         value.trim();
         value.toUpperCase();
         if (value.length() > 0)
-            snprintf(g_custom_labels[i], sizeof(g_custom_labels[i]), "%s", value.substring(0, 12).c_str());
+            value.substring(0, 12).toCharArray(g_custom_labels[i], sizeof(g_custom_labels[i]));
     }
 }
 
@@ -561,7 +561,7 @@ bool read_learned(
     if (!arepo::storage::ready() || action < 0)
         return false;
 
-    char path[24];
+    char path[40];
     learned_path(path, sizeof(path), profile, action);
     File file = SD.open(path, FILE_READ);
     if (!file)
@@ -906,7 +906,7 @@ bool save_learning(RemoteProfile profile, int action)
     header.flags = g_captured_data.flags;
     header.raw_data = static_cast<uint64_t>(g_captured_data.decodedRawData);
 
-    char path[24];
+    char path[40];
     learned_path(path, sizeof(path), profile, action);
     File file = SD.open(path, FILE_WRITE);
     if (!file)
@@ -937,7 +937,7 @@ bool clear_learned(RemoteProfile profile, int action)
     if (!arepo::storage::ready() || action < 0)
         return false;
 
-    char path[24];
+    char path[40];
     learned_path(path, sizeof(path), profile, action);
     const bool ok = !SD.exists(path) || SD.remove(path);
     if (ok)
@@ -1403,7 +1403,7 @@ bool rename_custom_action(int action, const char* name)
     if (value.length() > 12)
         value.remove(12);
 
-    char path[24];
+    char path[40];
     custom_name_path(path, sizeof(path), action);
     if (SD.exists(path))
         SD.remove(path);
@@ -1415,7 +1415,7 @@ bool rename_custom_action(int action, const char* name)
     const bool ok = file.print(value) == value.length();
     file.close();
     if (ok)
-        snprintf(g_custom_labels[action], sizeof(g_custom_labels[action]), "%s", value.c_str());
+        value.toCharArray(g_custom_labels[action], sizeof(g_custom_labels[action]));
 
     return ok;
 }

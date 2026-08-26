@@ -21,6 +21,7 @@ struct State
 {
     bool initialized = false;
     bool enabled = true;
+    bool alarm_enabled = true;
     bool playing = false;
     bool alarm_active = false;
     Pattern pattern = Pattern::None;
@@ -33,6 +34,7 @@ void update();
 const State& state();
 
 void set_enabled(bool enabled);
+void set_alarm_enabled(bool enabled);
 void set_alarm_active(bool active);
 
 void startup();

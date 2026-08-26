@@ -66,6 +66,8 @@ struct State
     int previous_sound_action = -1;
     int calendar_year = 2026;
     int calendar_month = 1;
+    int calendar_selected_day = 1;
+    char calendar_status[32] = "ENC: MARCAR LEMBRETE";
 
     // Storage:
     // 0 = RETEST, 1 = BACK
@@ -94,6 +96,7 @@ struct State
     bool ir_profile_focus = false;
     char sky_channel_buffer[5] = {0};
     uint8_t sky_channel_len = 0;
+    bool sky_channel_sending = false;
     int lg_ac_action = 0;
     int previous_lg_ac_action = -1;
     int previous_system_selected = -1;

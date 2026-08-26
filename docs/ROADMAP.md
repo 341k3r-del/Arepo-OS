@@ -2,11 +2,11 @@
 
 ## Curto prazo
 
-- testes físicos repetíveis e checklist de regressão por aplicativo;
+- executar o checklist físico R5.15 em mais de uma unidade;
 - consolidar processo de release e hashes dos binários;
-- melhorar mensagens de falha e diagnóstico do microSD;
+- exportar os contadores de diagnóstico para um arquivo de suporte;
 - documentar o protocolo entre Android e ESP32;
-- adicionar testes unitários para cálculos de clima, calendário e serialização IR.
+- ampliar os testes automatizados para o protocolo BLE/Wi-Fi Android.
 
 ## Médio prazo
 

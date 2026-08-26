@@ -76,7 +76,7 @@ String normalize_mac48(
     );
 }
 
-String normalize_oui24(
+[[maybe_unused]] String normalize_oui24(
     const String& bssid
 )
 {
